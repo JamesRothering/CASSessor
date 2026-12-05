@@ -25,7 +25,8 @@
 > **Build and run**
 >
 >     git clone https://github.com/JamesRothering/CASSessor.git && cd CASSessor
->     ./build.sh -t            # needs JDK 11 (JAVA_HOME or a standard install location), runs the tests
+>     ./build.sh -D -t         # needs JDK 11 (JAVA_HOME or a standard install location); runs the tests.
+>                              # -D skips dse-stats-converter, which needs DSE jars (see BUILD.md)
 >     ./run.sh -h              # then analyse a diagnostic collection, see "Analysis" below
 >
 > Building and installing, including the optional DSE stats converter, is described in [BUILD.md](BUILD.md).
