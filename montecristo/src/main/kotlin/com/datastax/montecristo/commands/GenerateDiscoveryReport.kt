@@ -167,6 +167,7 @@ class GenerateDiscoveryReport(private var rootDirectory: String, private var dis
         writeMarkdownDocument("configuration_cassandra_version.md", Version())
         writeMarkdownDocument("configuration_custom_settings.md", CustomSettings())
         writeMarkdownDocument("configuration_configuration_mismatches.md", ConfigurationMismatches())
+        writeMarkdownDocument("configuration_conflicting_settings.md", ConflictingSettingsSection())
         writeMarkdownDocument("configuration_logging.md", Logging())
         writeMarkdownDocument("configuration_paths.md", Paths())
         writeMarkdownDocument("configuration_seeds.md", Seeds())
