@@ -118,7 +118,7 @@ internal class UtilsTest {
     fun parseGoodCQL() {
         var result = Utils.parseCQL("CREATE KEYSPACE movielens WITH replication = {'class': 'SimpleStrategy', 'replication_factor': '1'}  AND durable_writes = true;")
         // we can check much other than it did not error and it did not return null
-        assertThat(result).isNotNull
+        assertThat(result).isNotNull()
     }
 
     @Test(expected = SyntaxException::class)
@@ -179,7 +179,7 @@ internal class UtilsTest {
                 "    scope text\n" +
                 ");")
         // if this parses without error, it worked
-        assertThat(result).isNotNull
+        assertThat(result).isNotNull()
     }
 
 }

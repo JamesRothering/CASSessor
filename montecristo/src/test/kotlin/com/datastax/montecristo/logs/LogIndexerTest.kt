@@ -106,7 +106,7 @@ WARN  [STREAM-IN-/172.18.107.181:58867] 2018-02-14 09:22:24,375 StreamResultFutu
         writer.close()
         val searcher = Searcher(ram, 90, mapOf(Pair("test_host", LocalDateTime.of(2018,2,1,0,0,0))))
         val results = searcher.search("Writing large partition")
-        assertThat(results.isNotEmpty()).isTrue
+        assertThat(results.isNotEmpty()).isTrue()
 
         validate(searcher,"tombstone", LogLevel.INFO, 0)
         validate(searcher,"tombstone", LogLevel.WARN, 7)
@@ -122,10 +122,10 @@ WARN  [STREAM-IN-/172.18.107.181:58867] 2018-02-14 09:22:24,375 StreamResultFutu
 
         val searcher = Searcher(ram,90,  mapOf(Pair("test_host", LocalDateTime.of(2018,2,1,0,0,0))))
         val results2 = searcher.search("""message:"Writing large partition" level:WARN """)
-        assertThat(results2.isNotEmpty()).isTrue
+        assertThat(results2.isNotEmpty()).isTrue()
 
         val results3 = searcher.search("""message:"Writing large partition" """)
-        assertThat(results3.isNotEmpty()).isTrue
+        assertThat(results3.isNotEmpty()).isTrue()
 
     }
 

@@ -91,9 +91,9 @@ class RingParserTest {
     @Test
     fun testMultiDCStartEndForFirstEntryFirstDC() {
         assertEquals("first_dc", multiDcRing.get(0).datacenter)
-        assertThat(multiDcRing.size > 0)
-        assertThat(multiDcRing.get(0).nodes.contains("10.115.99.105"))
-        assertThat(multiDcRing.get(0).nodes.get("10.115.99.105")!!.size > 0)
+        assertThat(multiDcRing.size > 0).isTrue()
+        assertThat(multiDcRing.get(0).nodes.contains("10.115.99.105")).isTrue()
+        assertThat(multiDcRing.get(0).nodes.get("10.115.99.105")!!.size > 0).isTrue()
         assertEquals(BigInteger.valueOf(9191203510050875996), multiDcRing.get(0).nodes.get("10.115.99.105")!!.first().startRange)
         assertEquals(BigInteger.valueOf(-9201113874763842887), multiDcRing.get(0).nodes.get("10.115.99.105")!!.first().endRange)
     }
@@ -101,9 +101,9 @@ class RingParserTest {
     @Test
     fun testMultiDCStartEndForLastEntryFirstDC() {
         assertEquals("first_dc", multiDcRing.get(0).datacenter)
-        assertThat(multiDcRing.size > 0)
-        assertThat(multiDcRing.get(0).nodes.contains("10.115.99.103"))
-        assertThat(multiDcRing.get(0).nodes.get("10.115.99.103")!!.size > 0)
+        assertThat(multiDcRing.size > 0).isTrue()
+        assertThat(multiDcRing.get(0).nodes.contains("10.115.99.103")).isTrue()
+        assertThat(multiDcRing.get(0).nodes.get("10.115.99.103")!!.size > 0).isTrue()
         assertEquals(BigInteger.valueOf(9055475057956395545), multiDcRing.get(0).nodes.get("10.115.99.103")!!.last().startRange)
         assertEquals(BigInteger.valueOf(9191203510050875995), multiDcRing.get(0).nodes.get("10.115.99.103")!!.last().endRange)
     }
@@ -111,9 +111,9 @@ class RingParserTest {
     @Test
     fun testMultiDCStartEndForFirstEntryLastDC() {
         assertEquals("last_dc", multiDcRing.get(3).datacenter)
-        assertThat(multiDcRing.size > 0)
-        assertThat(multiDcRing.get(3).nodes.contains("10.115.66.109"))
-        assertThat(multiDcRing.get(3).nodes.get("10.115.66.109")!!.size > 0)
+        assertThat(multiDcRing.size > 0).isTrue()
+        assertThat(multiDcRing.get(3).nodes.contains("10.115.66.109")).isTrue()
+        assertThat(multiDcRing.get(3).nodes.get("10.115.66.109")!!.size > 0).isTrue()
         assertEquals(BigInteger.valueOf(8771493070214529337), multiDcRing.get(3).nodes.get("10.115.66.109")!!.first().startRange)
         assertEquals(BigInteger.valueOf(-8690440845636107390), multiDcRing.get(3).nodes.get("10.115.66.109")!!.first().endRange)
     }
@@ -121,9 +121,9 @@ class RingParserTest {
     @Test
     fun testMultiDCStartEndForLastEntryLastDC() {
         assertEquals("last_dc", multiDcRing.get(3).datacenter)
-        assertThat(multiDcRing.size > 0)
-        assertThat(multiDcRing.get(3).nodes.contains("10.115.66.109"))
-        assertThat(multiDcRing.get(3).nodes.get("10.115.66.109")!!.size > 0)
+        assertThat(multiDcRing.size > 0).isTrue()
+        assertThat(multiDcRing.get(3).nodes.contains("10.115.66.109")).isTrue()
+        assertThat(multiDcRing.get(3).nodes.get("10.115.66.109")!!.size > 0).isTrue()
         assertEquals(BigInteger.valueOf(7998138290864234575), multiDcRing.get(3).nodes.get("10.115.66.109")!!.last().startRange)
         assertEquals(BigInteger.valueOf(8771493070214529336), multiDcRing.get(3).nodes.get("10.115.66.109")!!.last().endRange)
     }

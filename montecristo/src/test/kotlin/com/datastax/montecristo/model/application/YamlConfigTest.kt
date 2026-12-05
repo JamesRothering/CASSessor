@@ -48,8 +48,8 @@ internal class YamlConfigTest {
 
     @Test
     fun testIsEmpty() {
-        Assertions.assertThat(yamlNoFile.isEmpty())
-        Assertions.assertThat(!yamlWithFile.isEmpty())
+        Assertions.assertThat(yamlNoFile.isEmpty()).isTrue()
+        Assertions.assertThat(!yamlWithFile.isEmpty()).isTrue()
     }
 
     @Test

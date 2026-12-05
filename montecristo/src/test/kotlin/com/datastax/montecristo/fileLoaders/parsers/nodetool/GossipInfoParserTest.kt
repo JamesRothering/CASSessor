@@ -27,7 +27,7 @@ class GossipInfoParserTest {
         val content = this.javaClass.getResourceAsStream("/fileLoaders/parsers/nodetool/gossip/gossipinfo_empty.txt").reader().readLines()
         val gossipInfo = GossipInfoParser.parse (content)
 
-        assertThat(gossipInfo.isEmpty()).isTrue
+        assertThat(gossipInfo.isEmpty()).isTrue()
     }
 
     @Test

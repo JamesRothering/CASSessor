@@ -28,7 +28,7 @@ class ExecutionConfigParserTest {
         val yamlFile = File(this.javaClass.getResource("/fileLoaders/parsers/executionProfile/executionProfile.yaml").path)
         val loadErrors = mutableListOf<LoadError>()
         val executionProfile = ExecutionConfigParser.parse(yamlFile, loadErrors)
-        assertThat(loadErrors.isEmpty()).isTrue
+        assertThat(loadErrors.isEmpty()).isTrue()
         assertThat(executionProfile.limits.numberOfLogDays).isEqualTo (90)
     }
 

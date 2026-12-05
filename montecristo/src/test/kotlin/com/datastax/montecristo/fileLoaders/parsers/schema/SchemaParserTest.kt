@@ -319,7 +319,7 @@ internal class SchemaParserTest() {
         assertThat(result.keyspaces.size).isEqualTo(1)
         assertThat(result.tables.size).isEqualTo(3)
         assertThat(result.getTable("test.select_star_mv")?.name).isEqualTo("test.select_star_mv")
-        assertThat(result.getTable("test.select_star_mv")?.isMV).isTrue
+        assertThat(result.getTable("test.select_star_mv")?.isMV).isTrue()
         assertThat(result.getTable("test.select_star_mv")?.fields?.size).isEqualTo(6)
         assertThat(result.getTable("test.select_star_mv")?.fields?.get("id")?.dataTypeString).isEqualTo("timeuuid")
         assertThat(result.getTable("test.select_star_mv")?.fields?.get("itemid")?.dataTypeString).isEqualTo("text")
@@ -329,7 +329,7 @@ internal class SchemaParserTest() {
         assertThat(result.getTable("test.select_star_mv")?.fields?.get("lastmodifiedate")?.dataTypeString).isEqualTo("timestamp")
 
         assertThat(result.getTable("test.select_mv")?.name).isEqualTo("test.select_mv")
-        assertThat(result.getTable("test.select_mv")?.isMV).isTrue
+        assertThat(result.getTable("test.select_mv")?.isMV).isTrue()
         assertThat(result.getTable("test.select_mv")?.fields?.size).isEqualTo(4)
         assertThat(result.getTable("test.select_mv")?.fields?.get("id")?.dataTypeString).isEqualTo("timeuuid")
         assertThat(result.getTable("test.select_mv")?.fields?.get("itemid")?.dataTypeString).isEqualTo("text")
@@ -437,18 +437,18 @@ internal class SchemaParserTest() {
         assertThat(result.tables.size).isEqualTo(2)
         assertThat(result.types.size).isEqualTo(1)
         assertThat(result.types[0].fields.size).isEqualTo(4)
-        assertThat(result.types[0].fields.containsKey("birthday")).isTrue
-        assertThat(result.types[0].fields.containsKey("nationality")).isTrue
-        assertThat(result.types[0].fields.containsKey("weight")).isTrue
-        assertThat(result.types[0].fields.containsKey("height")).isTrue
+        assertThat(result.types[0].fields.containsKey("birthday")).isTrue()
+        assertThat(result.types[0].fields.containsKey("nationality")).isTrue()
+        assertThat(result.types[0].fields.containsKey("weight")).isTrue()
+        assertThat(result.types[0].fields.containsKey("height")).isTrue()
         assertThat(result.types[0].fields.get("birthday")).isEqualTo("timestamp")
         assertThat(result.types[0].fields.get("nationality")).isEqualTo("text")
         assertThat(result.types[0].fields.get("weight")).isEqualTo("text")
         assertThat(result.types[0].fields.get("height")).isEqualTo("text")
-        assertThat(result.tables[0].hasNonFrozenTypes()).isFalse
+        assertThat(result.tables[0].hasNonFrozenTypes()).isFalse()
         assertThat(result.tables[0].name).isEqualTo("cycling.cyclist_semi_pro_frozen")
         assertThat(result.tables[0].fields.getValue("info").dataTypeString).isEqualTo("frozen<cycling.basic_info>")
-        assertThat(result.tables[1].hasNonFrozenTypes()).isTrue
+        assertThat(result.tables[1].hasNonFrozenTypes()).isTrue()
         assertThat(result.tables[1].name).isEqualTo("cycling.cyclist_semi_pro_nonfrozen")
         assertThat(result.tables[1].fields.getValue("info").dataTypeString).isEqualTo("cycling.basic_info")
     }

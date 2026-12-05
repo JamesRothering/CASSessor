@@ -86,7 +86,7 @@ class SolrConfigTest {
     @Test
     fun testGetDirectoryFactory() {
         val df = solrConfig.getDirectoryFactory()
-        assertThat(df).isNotNull
+        assertThat(df).isNotNull()
         assertThat(df!!.first).isEqualTo("DirectoryFactory")
         assertThat(df!!.second).isEqualTo("solr.StandardDirectoryFactory")
     }

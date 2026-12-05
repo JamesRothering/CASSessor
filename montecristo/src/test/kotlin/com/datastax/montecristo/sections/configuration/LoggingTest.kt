@@ -137,7 +137,7 @@ internal class LoggingTest {
     fun getLogbackConfigFindsConfig() {
         // getLogbackConfig can find the logback.xml in a mockup artefacts directory.
         val resourcesDir = File("src/test/resources/cassandraResources/3.11/artefacts")
-        assertThat(LogFileFinder.getLogbackConfig(resourcesDir)).isNotEmpty
+        assertThat(LogFileFinder.getLogbackConfig(resourcesDir)).isNotEmpty()
     }
 
     @Test
