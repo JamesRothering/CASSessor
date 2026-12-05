@@ -161,9 +161,9 @@ _**Noted for reference:** If you are using counters heavily, speak to the DataSt
 
         val cassandraYaml = mockk<CassandraYaml>(relaxed = true)
         every { cluster.getSetting("key_cache_keys_to_save", ConfigSource.CASS) } returns ConfigurationSetting("key_cache_keys_to_save", mapOf(Pair("node1", ConfigValue(true, "","keys_to_save_value"))))
-        every { cluster.getSetting("key_cache_save_period", ConfigSource.CASS) } returns ConfigurationSetting("key_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","500"))))
-        every { cluster.getSetting("counter_cache_size_in_mb", ConfigSource.CASS) } returns ConfigurationSetting("counter_cache_size_in_mb", mapOf(Pair("node1", ConfigValue(true, "","25"))))
-        every { cluster.getSetting("counter_cache_save_period", ConfigSource.CASS) } returns ConfigurationSetting("counter_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","86400"))))
+        every { cluster.getUnitSetting("key_cache_save_period", ConfigSource.CASS, "") } returns ConfigurationSetting("key_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","500"))))
+        every { cluster.getUnitSetting("counter_cache_size", ConfigSource.CASS, "") } returns ConfigurationSetting("counter_cache_size_in_mb", mapOf(Pair("node1", ConfigValue(true, "","25"))))
+        every { cluster.getUnitSetting("counter_cache_save_period", ConfigSource.CASS, "") } returns ConfigurationSetting("counter_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","86400"))))
 
         val config = mockk<Configuration>(relaxed = true)
         every { config.memInfo.cached } returns 1024
@@ -217,9 +217,9 @@ _**Noted for reference:** If you are using counters heavily, speak to the DataSt
         every { cassandraYaml.isRowCacheEnabled() } returns true
 
         every { cluster.getSetting("key_cache_keys_to_save", ConfigSource.CASS) } returns ConfigurationSetting("key_cache_keys_to_save", mapOf(Pair("node1", ConfigValue(true, "","keys_to_save_value"))))
-        every { cluster.getSetting("key_cache_save_period", ConfigSource.CASS) } returns ConfigurationSetting("key_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","500"))))
-        every { cluster.getSetting("counter_cache_size_in_mb", ConfigSource.CASS) } returns ConfigurationSetting("counter_cache_size_in_mb", mapOf(Pair("node1", ConfigValue(true, "","25"))))
-        every { cluster.getSetting("counter_cache_save_period", ConfigSource.CASS) } returns ConfigurationSetting("counter_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","86400"))))
+        every { cluster.getUnitSetting("key_cache_save_period", ConfigSource.CASS, "") } returns ConfigurationSetting("key_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","500"))))
+        every { cluster.getUnitSetting("counter_cache_size", ConfigSource.CASS, "") } returns ConfigurationSetting("counter_cache_size_in_mb", mapOf(Pair("node1", ConfigValue(true, "","25"))))
+        every { cluster.getUnitSetting("counter_cache_save_period", ConfigSource.CASS, "") } returns ConfigurationSetting("counter_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","86400"))))
 
         val config = mockk<Configuration>(relaxed = true)
         every { config.memInfo.cached } returns 1024
@@ -276,10 +276,10 @@ _**Noted for reference:** If you are using counters heavily, speak to the DataSt
         every { cassandraYaml.isRowCacheEnabled() } returns true
 
         every { cluster.getSetting("key_cache_keys_to_save", ConfigSource.CASS) } returns ConfigurationSetting("key_cache_keys_to_save", mapOf(Pair("node1", ConfigValue(true, "","keys_to_save_value"))))
-        every { cluster.getSetting("key_cache_save_period", ConfigSource.CASS) } returns ConfigurationSetting("key_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","500"))))
+        every { cluster.getUnitSetting("key_cache_save_period", ConfigSource.CASS, "") } returns ConfigurationSetting("key_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","500"))))
         every { cluster.getSetting("saved_caches_directory", ConfigSource.CASS) } returns ConfigurationSetting("saved_caches_directory", mapOf(Pair("node1", ConfigValue(true, "","test/directory"))))
-        every { cluster.getSetting("counter_cache_size_in_mb", ConfigSource.CASS) } returns ConfigurationSetting("counter_cache_size_in_mb", mapOf(Pair("node1",ConfigValue(true, "", "25"))))
-        every { cluster.getSetting("counter_cache_save_period", ConfigSource.CASS) } returns ConfigurationSetting("counter_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","86400"))))
+        every { cluster.getUnitSetting("counter_cache_size", ConfigSource.CASS, "") } returns ConfigurationSetting("counter_cache_size_in_mb", mapOf(Pair("node1",ConfigValue(true, "", "25"))))
+        every { cluster.getUnitSetting("counter_cache_save_period", ConfigSource.CASS, "") } returns ConfigurationSetting("counter_cache_save_period", mapOf(Pair("node1", ConfigValue(true, "","86400"))))
 
         val config = mockk<Configuration>(relaxed = true)
         every { config.memInfo.cached } returns 1024

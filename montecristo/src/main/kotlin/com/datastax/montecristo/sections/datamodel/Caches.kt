@@ -60,17 +60,17 @@ class Caches : DocumentSection {
             .addField("Number of keys to cache")
         keyCacheTable.addRow()
             .addField("key_cache_save_period")
-            .addField(cluster.getSetting("key_cache_save_period", ConfigSource.CASS).getSingleValue())
+            .addField(cluster.getUnitSetting("key_cache_save_period", ConfigSource.CASS, "").getSingleDisplayValue())
             .addField("Frequency to save key cache")
 
         val counterCacheTable = MarkdownTable("Setting","Config Value","Impact")
         counterCacheTable.addRow()
             .addField("Counter Cache Size")
-            .addField(cluster.getSetting("counter_cache_size_in_mb", ConfigSource.CASS).getSingleValue())
+            .addField(cluster.getUnitSetting("counter_cache_size", ConfigSource.CASS, "").getSingleDisplayValue())
             .addField("Total Counter Cache In MB")
         counterCacheTable.addRow()
             .addField("Save Period")
-            .addField(cluster.getSetting("counter_cache_save_period", ConfigSource.CASS).getSingleValue())
+            .addField(cluster.getUnitSetting("counter_cache_save_period", ConfigSource.CASS, "").getSingleDisplayValue())
             .addField("Cache flush frequency")
 
         val tablesUsingCounters = cluster.schema.getUserTables().map { Pair(it.name,  it.fields.filter { field -> field.value.dataTypeString == "counter"}.size ) }

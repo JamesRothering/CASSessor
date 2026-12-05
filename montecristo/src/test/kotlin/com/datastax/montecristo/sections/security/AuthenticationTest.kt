@@ -42,12 +42,12 @@ internal class AuthenticationTest {
         every { cluster.getSetting("authorizer", ConfigSource.CASS, "AllowAllAuthorizer") } returns authorizerConfigSetting
         every { cluster.isDse } returns false
         every { cluster.databaseVersion } returns DatabaseVersion.latest311()
-        every { cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("credentials_validity_in_ms", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("credentials_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("roles_validity", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("credentials_validity", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("credentials_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
 
         val auth = Authentication()
         val recs: MutableList<Recommendation> = mutableListOf()
@@ -72,12 +72,12 @@ internal class AuthenticationTest {
         every { cluster.databaseVersion } returns DatabaseVersion.latest311()
         every { cluster.getSetting("authenticator", ConfigSource.CASS, "AllowAllAuthenticator") } returns authenticatorConfigSetting
         every { cluster.getSetting("authorizer", ConfigSource.CASS, "AllowAllAuthorizer") } returns authorizerConfigSetting
-        every { cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1",ConfigValue(true, "2000", "30000"))))
-        every { cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("credentials_validity_in_ms", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("credentials_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1",ConfigValue(true, "2000", "30000"))))
+        every { cluster.getUnitSetting("roles_validity", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("credentials_validity", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("credentials_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
 
         val auth = Authentication()
         val recs: MutableList<Recommendation> = mutableListOf()
@@ -104,12 +104,12 @@ internal class AuthenticationTest {
         every { cluster.databaseVersion } returns DatabaseVersion.latest311()
         every { cluster.getSetting("authenticator", ConfigSource.CASS, "AllowAllAuthenticator") } returns authenticatorConfigSetting
         every { cluster.getSetting("authorizer", ConfigSource.CASS, "AllowAllAuthorizer") } returns authorizerConfigSetting
-        every { cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("credentials_validity_in_ms", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
-        every { cluster.getSetting("credentials_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("roles_validity", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("credentials_validity", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
+        every { cluster.getUnitSetting("credentials_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000","30000"))))
 
         val auth = Authentication()
         val recs: MutableList<Recommendation> = mutableListOf()
@@ -136,12 +136,12 @@ internal class AuthenticationTest {
         every { cluster.getSetting("authorizer", ConfigSource.CASS, "AllowAllAuthorizer") } returns authorizerConfigSetting
         every { cluster.getSetting("authentication_options.enabled", ConfigSource.DSE, "false") } returns dseAuthenticatorConfigSetting
         every { cluster.getSetting("authorization_options.enabled", ConfigSource.DSE, "false") } returns dseAuthorizerConfigSetting
-        every { cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("credentials_validity_in_ms", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("credentials_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("roles_validity", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("credentials_validity", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("credentials_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
 
         val auth = Authentication()
         val recs: MutableList<Recommendation> = mutableListOf()
@@ -170,12 +170,12 @@ internal class AuthenticationTest {
         every { cluster.getSetting("authorizer", ConfigSource.CASS, "AllowAllAuthorizer") } returns authorizerConfigSetting
         every { cluster.getSetting("authentication_options.enabled", ConfigSource.DSE, "false") } returns dseAuthenticatorConfigSetting
         every { cluster.getSetting("authorization_options.enabled", ConfigSource.DSE, "false") } returns dseAuthorizerConfigSetting
-        every { cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("credentials_validity_in_ms", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("credentials_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("roles_validity", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("credentials_validity", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("credentials_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
 
         val auth = Authentication()
         val recs: MutableList<Recommendation> = mutableListOf()
@@ -206,12 +206,12 @@ internal class AuthenticationTest {
         every { cluster.getSetting("authorizer", ConfigSource.CASS, "AllowAllAuthorizer") } returns authorizerConfigSetting
         every { cluster.getSetting("authentication_options.enabled", ConfigSource.DSE, "false") } returns dseAuthenticatorConfigSetting
         every { cluster.getSetting("authorization_options.enabled", ConfigSource.DSE, "false") } returns dseAuthorizerConfigSetting
-        every { cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1",ConfigValue(true, "12000", "30000"))))
-        every { cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("credentials_validity_in_ms", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
-        every { cluster.getSetting("credentials_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("roles_validity", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1",ConfigValue(true, "12000", "30000"))))
+        every { cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("credentials_validity", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
+        every { cluster.getUnitSetting("credentials_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1", ConfigValue(true, "12000","30000"))))
 
         val auth = Authentication()
         val recs: MutableList<Recommendation> = mutableListOf()
@@ -235,12 +235,12 @@ internal class AuthenticationTest {
         val cluster = mockk<Cluster>(relaxed = true)
         every { cluster.isDse } returns true
         every { cluster.databaseVersion } returns DatabaseVersion.fromString("5.1.20", true)
-        every { cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "2000","2000"))))
-        every { cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "2000","2000"))))
-        every { cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000", "2000"))))
-        every { cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "2000","2000"))))
-        every { cluster.getSetting("credentials_validity_in_ms", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "2000","2000"))))
-        every { cluster.getSetting("credentials_update_interval_in_ms", ConfigSource.CASS, "2000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "2000","2000"))))
+        every { cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "2000","2000"))))
+        every { cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "2000","2000"))))
+        every { cluster.getUnitSetting("roles_validity", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1", ConfigValue(true, "2000", "2000"))))
+        every { cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "2000","2000"))))
+        every { cluster.getUnitSetting("credentials_validity", ConfigSource.CASS, "2000") } returns  ConfigurationSetting("credentials_validity_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "2000","2000"))))
+        every { cluster.getUnitSetting("credentials_update_interval", ConfigSource.CASS, "2000") } returns ConfigurationSetting("credentials_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "2000","2000"))))
 
         val auth = Authentication()
         val recs: MutableList<Recommendation> = mutableListOf()
@@ -269,10 +269,10 @@ internal class AuthenticationTest {
         every { cluster.getSetting("authorizer", ConfigSource.CASS, "AllowAllAuthorizer") } returns authorizerConfigSetting
         every { cluster.getSetting("authentication_options.enabled", ConfigSource.DSE, "false") } returns dseAuthenticatorConfigSetting
         every { cluster.getSetting("authorization_options.enabled", ConfigSource.DSE, "false") } returns dseAuthorizerConfigSetting
-        every { cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1",  ConfigValue(true, "12000","12000"))))
-        every { cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","12000"))))
-        every { cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","12000"))))
-        every { cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","12000"))))
+        every { cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1",  ConfigValue(true, "12000","12000"))))
+        every { cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","12000"))))
+        every { cluster.getUnitSetting("roles_validity", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","12000"))))
+        every { cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","12000"))))
 
         val auth = Authentication()
         val recs: MutableList<Recommendation> = mutableListOf()
@@ -291,10 +291,10 @@ internal class AuthenticationTest {
         val cluster = mockk<Cluster>(relaxed = true)
         every { cluster.isDse } returns true
         every { cluster.databaseVersion } returns DatabaseVersion.fromString("6.8.10", true)
-        every { cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "12000", "120000")), Pair("node2", ConfigValue(true, "12000","125000"))))
-        every { cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","120000")), Pair("node2", ConfigValue(true, "12000","125000"))))
-        every { cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","120000")), Pair("node2", ConfigValue(true, "12000","125000"))))
-        every { cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","120000")), Pair("node2", ConfigValue(true, "12000","125000"))))
+        every { cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_validity_in_ms", mapOf(Pair("node1", ConfigValue(true, "12000", "120000")), Pair("node2", ConfigValue(true, "12000","125000"))))
+        every { cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("permissions_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","120000")), Pair("node2", ConfigValue(true, "12000","125000"))))
+        every { cluster.getUnitSetting("roles_validity", ConfigSource.CASS, "120000") } returns  ConfigurationSetting("roles_validity_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","120000")), Pair("node2", ConfigValue(true, "12000","125000"))))
+        every { cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, "120000") } returns ConfigurationSetting("roles_update_interval_in_ms",  mapOf(Pair("node1",  ConfigValue(true, "12000","120000")), Pair("node2", ConfigValue(true, "12000","125000"))))
 
         val auth = Authentication()
         val recs: MutableList<Recommendation> = mutableListOf()

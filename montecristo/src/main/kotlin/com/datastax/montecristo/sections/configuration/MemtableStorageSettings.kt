@@ -37,8 +37,8 @@ class MemtableStorageSettings : DocumentSection {
         val args = super.createDocArgs(cluster)
         val memtableConfigurationSection = StringBuilder()
         val memtableAllocationType = cluster.getSetting("memtable_allocation_type", ConfigSource.CASS, "heap_buffers")
-        val memtableHeapSpace = cluster.getSetting("memtable_heap_space_in_mb", ConfigSource.CASS, "not set")
-        val memtableOffHeapSpace = cluster.getSetting("memtable_offheap_space_in_mb", ConfigSource.CASS, "not set")
+        val memtableHeapSpace = cluster.getUnitSetting("memtable_heap_space", ConfigSource.CASS, "not set")
+        val memtableOffHeapSpace = cluster.getUnitSetting("memtable_offheap_space", ConfigSource.CASS, "not set")
         val memtableCleanupThreshold = cluster.getSetting("memtable_cleanup_threshold", ConfigSource.CASS, "not set")
         val memtableFlushWriters = cluster.getSetting("memtable_flush_writers", ConfigSource.CASS, "not set")
 

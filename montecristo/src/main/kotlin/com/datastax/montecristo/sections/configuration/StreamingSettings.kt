@@ -41,7 +41,7 @@ class StreamingSettings : DocumentSection {
     ): String {
         val customParts = StringBuilder()
         val args = super.createDocArgs(cluster)
-        val streamingThroughput = cluster.getSetting("stream_throughput_outbound_megabits_per_sec", ConfigSource.CASS, "200")
+        val streamingThroughput = cluster.getUnitSetting("stream_throughput_outbound", ConfigSource.CASS, DEFAULT_STREAMING_THROUGHPUT_BYTES_PER_SEC.toString(), DEFAULT_STREAMING_THROUGHPUT)
         val streamingTimeout = cluster.getSetting("streaming_socket_timeout_in_ms", ConfigSource.CASS, "86400000")
 
         // Throughput section
@@ -50,8 +50,8 @@ class StreamingSettings : DocumentSection {
         customParts.append(Utils.formatCassandraYamlSetting(streamingTimeout))
         args["streaming"] = customParts.toString()
 
-       if (DEFAULT_STREAMING_THROUGHPUT != streamingThroughput.getSingleValue()) {
-            recs.near(RecommendationType.CONFIGURATION,streamingThroughputRecommendation)
+       if (!isDefaultStreamingThroughput(streamingThroughput.getSingleValue())) {
+            recs.near(RecommendationType.CONFIGURATION,streamingThroughputRecommendation(streamingThroughput.name))
         }
 
         if (DEFAULT_STREAMING_TIMEOUT != streamingTimeout.getSingleValue()) {
@@ -61,10 +61,19 @@ class StreamingSettings : DocumentSection {
         return compileAndExecute("configuration/configuration_streaming.md", args)
     }
 
-    private val streamingThroughputRecommendation = "We recommend setting `stream_throughput_outbound_megabits_per_sec` to its default value of ${DEFAULT_STREAMING_THROUGHPUT}Mb/s as raising it could lead to streaming failures and nodes getting overloaded during repair sessions."
+    private fun streamingThroughputRecommendation(name: String) = "We recommend setting `$name` to its default value of ${DEFAULT_STREAMING_THROUGHPUT}Mb/s as raising it could lead to streaming failures and nodes getting overloaded during repair sessions."
     private val streamingTimeoutRecommendation = "We recommend setting `streaming_socket_timeout_in_ms` to its default of $DEFAULT_STREAMING_TIMEOUT in order to give streams enough time to succeed but prevent sessions from getting stuck forever."
 
+    // 200 megabits per second, which is the default before 4.1. From 4.1 the default is 24MiB/s, which is
+    // 25165824 bytes per second, the same to within 1%.
+    private fun isDefaultStreamingThroughput(bytesPerSecond: String): Boolean {
+        val value = bytesPerSecond.toLongOrNull() ?: return false
+        return value == DEFAULT_STREAMING_THROUGHPUT_BYTES_PER_SEC || value == DEFAULT_STREAMING_THROUGHPUT_41_BYTES_PER_SEC
+    }
+
     companion object {
+        private const val DEFAULT_STREAMING_THROUGHPUT_BYTES_PER_SEC = 25_000_000L
+        private const val DEFAULT_STREAMING_THROUGHPUT_41_BYTES_PER_SEC = 25_165_824L
         private const val DEFAULT_STREAMING_THROUGHPUT = "200"
         private const val DEFAULT_STREAMING_TIMEOUT = "86400000"
     }

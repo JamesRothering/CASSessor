@@ -75,11 +75,11 @@ internal class StreamingSettingsTest {
     @Test
     fun getDocumentDefault() {
 
-        val throughputConfigSetting = ConfigurationSetting("stream_throughput_outbound_megabits_per_sec", mapOf(Pair("node1", ConfigValue(false, "200","")), Pair("node2",ConfigValue(false, "200",""))))
+        val throughputConfigSetting = ConfigurationSetting("stream_throughput_outbound_megabits_per_sec", mapOf(Pair("node1", ConfigValue(false, "25000000","")), Pair("node2",ConfigValue(false, "25000000",""))))
         val timeoutConfigSetting = ConfigurationSetting("streaming_socket_timeout_in_ms", mapOf(Pair("node1",ConfigValue(false, "86400000","")), Pair("node2",ConfigValue(false, "86400000",""))))
         val searcher = mockk<Searcher>(relaxed = true)
         val cluster = mockk<Cluster>(relaxed = true)
-        every { cluster.getSetting("stream_throughput_outbound_megabits_per_sec",  ConfigSource.CASS ,"200") } returns throughputConfigSetting
+        every { cluster.getUnitSetting("stream_throughput_outbound",  ConfigSource.CASS ,"25000000", "200") } returns throughputConfigSetting
         every { cluster.getSetting("streaming_socket_timeout_in_ms",  ConfigSource.CASS ,"86400000") } returns timeoutConfigSetting
         every { cluster.isDse } returns false
 
@@ -94,11 +94,11 @@ internal class StreamingSettingsTest {
     @Test
     fun getDocumentNonDefault() {
 
-        val throughputConfigSetting = ConfigurationSetting("stream_throughput_outbound_megabits_per_sec", mapOf(Pair("node1",ConfigValue(true, "200","500")), Pair("node2",ConfigValue(true, "200","500"))))
+        val throughputConfigSetting = ConfigurationSetting("stream_throughput_outbound_megabits_per_sec", mapOf(Pair("node1",ConfigValue(true, "25000000","62500000").also { it.display = "500" }), Pair("node2",ConfigValue(true, "25000000","62500000").also { it.display = "500" })))
         val timeoutConfigSetting = ConfigurationSetting("streaming_socket_timeout_in_ms", mapOf(Pair("node1",ConfigValue(true, "86400000","250000")), Pair("node2",ConfigValue(true, "86400000","250000"))))
         val searcher = mockk<Searcher>(relaxed = true)
         val cluster = mockk<Cluster>(relaxed = true)
-        every { cluster.getSetting("stream_throughput_outbound_megabits_per_sec",  ConfigSource.CASS ,"200") } returns throughputConfigSetting
+        every { cluster.getUnitSetting("stream_throughput_outbound",  ConfigSource.CASS ,"25000000", "200") } returns throughputConfigSetting
         every { cluster.getSetting("streaming_socket_timeout_in_ms",  ConfigSource.CASS ,"86400000") } returns timeoutConfigSetting
 
         val streaming = StreamingSettings()

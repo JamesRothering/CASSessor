@@ -20,6 +20,9 @@ import com.datastax.montecristo.helpers.ByteCountHelper
 import com.datastax.montecristo.helpers.Utils
 import com.datastax.montecristo.metrics.IMetricServer
 import com.datastax.montecristo.model.application.ConfigValue
+import com.datastax.montecristo.model.application.UnitKind
+import com.datastax.montecristo.model.application.UnitParser
+import com.datastax.montecristo.model.application.UnitSettings
 import com.datastax.montecristo.model.application.ConfigurationSetting
 import com.datastax.montecristo.model.metrics.BlockedTasks
 import com.datastax.montecristo.model.schema.Schema
@@ -101,6 +104,51 @@ data class Cluster(val nodes: List<Node>,
         return ConfigurationSetting(name = values.firstNotNullOf{c -> c.value.configSetting}, values = values)
     }
 
+    /**
+     * Reads a setting that takes units from Cassandra 4.1 (see [UnitSettings]), whichever of its two forms is in the yaml.
+     * Use either the 4.1+ name or the legacy name. Where both are present the one on the later line wins, as in Cassandra
+     * (CASSANDRA-17379). The value is normalised to milliseconds, bytes or bytes per second, depending on the kind
+     * of setting, so that it can be compared and used in calculations without regard to how it was written. The value as
+     * it was written is kept for display, see [ConfigValue.getDisplayValue].
+     *
+     * @param default what to report when the setting is not set, in the normalised unit. Defaults to the Cassandra 4.1+ default.
+     * @param defaultDisplay how to display that default, which is `default` unless given.
+     */
+    fun getUnitSetting(configSetting: String, configSource: ConfigSource = ConfigSource.CASS, default: String? = null, defaultDisplay: String? = null): ConfigurationSetting {
+        val definition = UnitSettings.find(configSetting) ?: throw IllegalArgumentException("$configSetting is not a setting that takes units")
+        val supportsUnits = this.databaseVersion.hasUnitYamlValues()
+        val unitName = when (definition.kind) {
+            UnitKind.DURATION -> "ms"
+            UnitKind.DATA_STORAGE -> "B"
+            UnitKind.DATA_RATE -> "B/s"
+        }
+        val shownDefault = defaultDisplay ?: default ?: definition.default
+        val defaultNormalised = default ?: UnitParser.parse(definition.default, definition.kind, definition.legacyUnit)?.toString() ?: ""
+
+        val values = nodes.associate { node ->
+            val yaml = if (configSource == ConfigSource.CASS) node.cassandraYaml else node.dseYaml
+            val current = SelectedConfigValue(definition.name, yaml.get(definition.name, "not_set"), isLegacy = false, "", "")
+            val legacy = if (definition.hasDistinctLegacyName) {
+                SelectedConfigValue(definition.legacyName!!, yaml.get(definition.legacyName, "not_set"), isLegacy = true, "", "")
+            } else {
+                SelectedConfigValue(definition.name, "not_set", isLegacy = true, "", "")
+            }
+            val selected = if (definition.hasDistinctLegacyName) {
+                selectSettingValue(yaml, current, legacy, supportsUnits)
+            } else {
+                current.takeIf { it.value != "not_set" }
+            }
+            val reportedName = if (supportsUnits || !definition.hasDistinctLegacyName) definition.name else definition.legacyName!!
+            if (selected == null) {
+                Pair(node.hostname, ConfigValue(false, defaultNormalised, "", unitName, reportedName).also { it.display = shownDefault })
+            } else {
+                val normalised = UnitParser.parse(selected.value, definition.kind, definition.legacyUnit)?.toString() ?: selected.value
+                Pair(node.hostname, ConfigValue(true, defaultNormalised, normalised, unitName, selected.configSetting).also { it.display = selected.value })
+            }
+        }
+        return ConfigurationSetting(name = values.values.first().configSetting, values = values)
+    }
+
     private fun selectSettingValue(
         yaml: com.datastax.montecristo.model.application.YamlConfig,
         currentConfigValue: SelectedConfigValue,
@@ -112,7 +160,7 @@ data class Cluster(val nodes: List<Node>,
 
         return when {
             !hasCurrent && !hasLegacy -> null
-            !supportsUnitValues -> legacyConfigValue
+            !supportsUnitValues -> if (hasLegacy) legacyConfigValue else null
             hasCurrent && !hasLegacy -> currentConfigValue
             !hasCurrent && hasLegacy -> legacyConfigValue
             else -> {

@@ -141,10 +141,10 @@ class Authentication : DocumentSection {
         // all defaults in DSE 6.x are 120000
         val default: String = cluster.databaseVersion.defaultPermissionsValidity()
 
-        val permissionsValidityInMs = cluster.getSetting("permissions_validity_in_ms", ConfigSource.CASS, default)
-        val permissionsUpdateIntervalInMs = cluster.getSetting("permissions_update_interval_in_ms", ConfigSource.CASS, default)
-        val rolesValidityInMs = cluster.getSetting("roles_validity_in_ms", ConfigSource.CASS, default)
-        val rolesUpdateIntervalInMs = cluster.getSetting("roles_update_interval_in_ms", ConfigSource.CASS, default)
+        val permissionsValidityInMs = cluster.getUnitSetting("permissions_validity", ConfigSource.CASS, default)
+        val permissionsUpdateIntervalInMs = cluster.getUnitSetting("permissions_update_interval", ConfigSource.CASS, default)
+        val rolesValidityInMs = cluster.getUnitSetting("roles_validity", ConfigSource.CASS, default)
+        val rolesUpdateIntervalInMs = cluster.getUnitSetting("roles_update_interval", ConfigSource.CASS, default)
 
         // check values are consistent
         val inconsistentSettingsBuilder = StringBuilder()
@@ -177,8 +177,8 @@ class Authentication : DocumentSection {
         }
 
         if (cluster.databaseVersion.supportsCredentialValiditySetting()) {
-            val credentialsValidityInMs = cluster.getSetting("credentials_validity_in_ms", ConfigSource.CASS, "2000")
-            val credentialsUpdateIntervalInMs = cluster.getSetting("credentials_update_interval_in_ms", ConfigSource.CASS,"2000")
+            val credentialsValidityInMs = cluster.getUnitSetting("credentials_validity", ConfigSource.CASS, "2000")
+            val credentialsUpdateIntervalInMs = cluster.getUnitSetting("credentials_update_interval", ConfigSource.CASS, "2000")
 
             // check if we add to inconsistent list
             if (!credentialsValidityInMs.isConsistent()) {

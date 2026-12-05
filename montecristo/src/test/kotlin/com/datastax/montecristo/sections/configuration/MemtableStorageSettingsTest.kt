@@ -114,8 +114,8 @@ internal class MemtableStorageSettingsTest {
         val searcher = mockk<Searcher>(relaxed = true)
         val cluster = mockk<Cluster>(relaxed = true)
         every { cluster.getSetting("memtable_allocation_type", ConfigSource.CASS, "heap_buffers") } returns memtableAllocationType
-        every { cluster.getSetting("memtable_heap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableHeapSpace
-        every { cluster.getSetting("memtable_offheap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
+        every { cluster.getUnitSetting("memtable_heap_space", ConfigSource.CASS, "not set") } returns memtableHeapSpace
+        every { cluster.getUnitSetting("memtable_offheap_space", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
         every { cluster.getSetting("memtable_cleanup_threshold", ConfigSource.CASS, "not set") } returns memtableCleanupThreshold
         every { cluster.getSetting("memtable_flush_writers", ConfigSource.CASS, "not set") } returns memtableFlushWriters
 
@@ -142,8 +142,8 @@ internal class MemtableStorageSettingsTest {
         val searcher = mockk<Searcher>(relaxed = true)
         val cluster = mockk<Cluster>(relaxed = true)
         every { cluster.getSetting("memtable_allocation_type", ConfigSource.CASS, "heap_buffers") } returns memtableAllocationType
-        every { cluster.getSetting("memtable_heap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableHeapSpace
-        every { cluster.getSetting("memtable_offheap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
+        every { cluster.getUnitSetting("memtable_heap_space", ConfigSource.CASS, "not set") } returns memtableHeapSpace
+        every { cluster.getUnitSetting("memtable_offheap_space", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
         every { cluster.getSetting("memtable_cleanup_threshold", ConfigSource.CASS, "not set") } returns memtableCleanupThreshold
         every { cluster.getSetting("memtable_flush_writers", ConfigSource.CASS, "not set") } returns memtableFlushWriters
 
@@ -169,8 +169,8 @@ internal class MemtableStorageSettingsTest {
         val searcher = mockk<Searcher>(relaxed = true)
         val cluster = mockk<Cluster>(relaxed = true)
         every { cluster.getSetting("memtable_allocation_type", ConfigSource.CASS, "heap_buffers") } returns memtableAllocationType
-        every { cluster.getSetting("memtable_heap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableHeapSpace
-        every { cluster.getSetting("memtable_offheap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
+        every { cluster.getUnitSetting("memtable_heap_space", ConfigSource.CASS, "not set") } returns memtableHeapSpace
+        every { cluster.getUnitSetting("memtable_offheap_space", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
         every { cluster.getSetting("memtable_cleanup_threshold", ConfigSource.CASS, "not set") } returns memtableCleanupThreshold
         every { cluster.getSetting("memtable_flush_writers", ConfigSource.CASS, "not set") } returns memtableFlushWriters
 
@@ -195,8 +195,8 @@ internal class MemtableStorageSettingsTest {
         val searcher = mockk<Searcher>(relaxed = true)
         val cluster = mockk<Cluster>(relaxed = true)
         every { cluster.getSetting("memtable_allocation_type", ConfigSource.CASS, "heap_buffers") } returns memtableAllocationType
-        every { cluster.getSetting("memtable_heap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableHeapSpace
-        every { cluster.getSetting("memtable_offheap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
+        every { cluster.getUnitSetting("memtable_heap_space", ConfigSource.CASS, "not set") } returns memtableHeapSpace
+        every { cluster.getUnitSetting("memtable_offheap_space", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
         every { cluster.getSetting("memtable_cleanup_threshold", ConfigSource.CASS, "not set") } returns memtableCleanupThreshold
         every { cluster.getSetting("memtable_flush_writers", ConfigSource.CASS, "not set") } returns memtableFlushWriters
 
@@ -220,8 +220,8 @@ internal class MemtableStorageSettingsTest {
         val searcher = mockk<Searcher>(relaxed = true)
         val cluster = mockk<Cluster>(relaxed = true)
         every { cluster.getSetting("memtable_allocation_type", ConfigSource.CASS, "heap_buffers") } returns memtableAllocationType
-        every { cluster.getSetting("memtable_heap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableHeapSpace
-        every { cluster.getSetting("memtable_offheap_space_in_mb", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
+        every { cluster.getUnitSetting("memtable_heap_space", ConfigSource.CASS, "not set") } returns memtableHeapSpace
+        every { cluster.getUnitSetting("memtable_offheap_space", ConfigSource.CASS, "not set") } returns memtableOffHeapSpace
         every { cluster.getSetting("memtable_cleanup_threshold", ConfigSource.CASS, "not set") } returns memtableCleanupThreshold
         every { cluster.getSetting("memtable_flush_writers", ConfigSource.CASS, "not set") } returns memtableFlushWriters
         every { cluster.databaseVersion } returns DatabaseVersion.fromString("5.1.0")
