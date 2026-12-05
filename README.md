@@ -1,3 +1,38 @@
+> **CASSessor is a maintained fork of [datastax-labs/Montecristo](https://github.com/datastax-labs/Montecristo).**
+> The analysis tool, its reports and the way it is run are the upstream ones and the credit for them belongs to the
+> upstream authors (see [HISTORY.md](HISTORY.md)); the license is unchanged (Apache License 2.0, see [LICENSE.md](LICENSE.md)).
+> This fork carries the changes that upstream has open and not yet merged, and fixes for upstream issues.
+>
+> **What this fork adds** (see [CHANGELOG.md](CHANGELOG.md) for details)
+>
+> Upstream pull requests adopted (authors of the commits preserved):
+>
+> - [#19](https://github.com/datastax-labs/Montecristo/pull/19) Java 11 and security fixes
+> - [#22](https://github.com/datastax-labs/Montecristo/pull/22) dse-stats-converter fix and dependency upgrades
+> - [#23](https://github.com/datastax-labs/Montecristo/pull/23) 5.0+ improvements, no more `read_repair_chance` checks on 5.0+
+> - [#17](https://github.com/datastax-labs/Montecristo/pull/17) logback date formats in log files
+> - [#20](https://github.com/datastax-labs/Montecristo/pull/20) parsing of units in cassandra.yaml (was a draft, completed here)
+> - the `chrony-support` (chronyc sources in the NTP section) and `ip-addr-support` (`ip -o addr show`) branches
+>
+> Upstream issues fixed:
+>
+> - [#9](https://github.com/datastax-labs/Montecristo/issues/9) redacted keystore / truststore passwords (`****`) no longer break YAML parsing
+> - [#11](https://github.com/datastax-labs/Montecristo/issues/11) unit test assertions that asserted nothing now assert
+> - [#16](https://github.com/datastax-labs/Montecristo/issues/16) every unit based cassandra.yaml setting of Cassandra 4.1 / 5.0 is understood, see [Unit based settings](#unit-based-settings-and-conflicts)
+> - [#21](https://github.com/datastax-labs/Montecristo/issues/21) a cassandra.yaml with a setting under both its legacy and new name is reported
+> - [#15](https://github.com/datastax-labs/Montecristo/issues/15) offline mode, see [Offline mode](#offline-mode)
+>
+> **Build and run**
+>
+>     git clone https://github.com/JamesRothering/CASSessor.git && cd CASSessor
+>     ./build.sh -t            # needs JDK 11 (JAVA_HOME or a standard install location), runs the tests
+>     ./run.sh -h              # then analyse a diagnostic collection, see "Analysis" below
+>
+> Building and installing, including the optional DSE stats converter, is described in [BUILD.md](BUILD.md).
+> Issues for this fork: <https://github.com/JamesRothering/CASSessor/issues>.
+
+---
+
 # Discovery Analysis Tools
 
 Montecristo is an analysis tool to help with discovery of a Cassandra / HCD / DSE Cluster.
@@ -63,6 +98,37 @@ Web Server is available at http://localhost:1313/ (bind address 127.0.0.1)
 Press Ctrl+C to stop
 ```
 
+
+## Offline mode
+
+By default Montecristo fetches two things from the internet: the latest patch release of each Cassandra / DSE version (to tell
+whether a cluster is current) and the stock `cassandra.yaml` of a version (to find the settings that were customised).
+To run without a network connection use any of:
+
+    montecristo discovery --offline ...
+    MONTECRISTO_OFFLINE=true ./run.sh ...        # the environment variable is read by Montecristo itself
+    JAVA_OPTS=-Dmontecristo.offline=true ...
+
+Offline, the network is not touched and Montecristo uses copies bundled in the jar (`montecristo/src/main/resources/offline`):
+the latest releases and `cassandra.yaml` for 3.0, 3.11, 4.0, 4.1 and 5.0, and the latest DSE 5.1, 6.8 and 6.9 releases. Those are as of when the
+fork was last updated, so an offline report may compare a cluster with a release that is no longer the latest. The bundled copies are also the
+fallback when a fetch fails while not in offline mode (a failed fetch used to stop the whole run); fetches time out after 10 seconds.
+Refresh the bundled files when you update the supported versions.
+
+## Unit based settings and conflicts
+
+Cassandra 4.1 renamed many `cassandra.yaml` settings so that they take a value with units: `compaction_throughput_mb_per_sec: 64`
+became `compaction_throughput: 64MiB/s`, `read_request_timeout_in_ms: 5000` became `read_request_timeout: 5s`,
+`column_index_size_in_kb: 64` became `column_index_size: 64KiB`, and so on. Montecristo understands both forms for every such setting of Cassandra
+4.1 and 5.0 (`UnitSettings.kt` is the list). A value is normalised to milliseconds, bytes or bytes per second, so that values can be compared however they were written, and
+the report shows the value as written. A setting that is not set is reported with the default of the version.
+
+Cassandra accepts both names and, when both are in cassandra.yaml, uses the one that is **last in the file** (CASSANDRA-17379). Montecristo notes the line
+of every setting and, for Cassandra 4.1+, adds a *Conflicting settings* section to the report which lists each setting present under both names with
+both values, their lines, the value in effect and the nodes concerned, and a recommendation to keep only one. When there is no such setting the section is not in the report.
+
+Values that are redacted in the collected files (`keystore_password: ****`) are read as the text they are. Any other line of a yaml file that
+cannot be parsed is skipped with a warning in the log, the rest of the file is still used.
 
 ## Document Generation
 
