@@ -40,6 +40,8 @@ function find_java11() {
         "/Library/Java/JavaVirtualMachines/corretto-11.jdk/Contents/Home"
         "/usr/lib/jvm/java-11-openjdk"
         "/usr/lib/jvm/java-11-openjdk-amd64"
+        "/usr/lib/jvm/temurin-11-jdk-amd64"
+        "${HOME}/.local/opt/jdk-11"
         "/Library/Java/JavaVirtualMachines/ibm-semeru-open-11.jdk/Contents/Home"
     )
 
@@ -98,7 +100,7 @@ if ! find_java11; then
 fi
 
 # Verify Java version
-java_version=$(java -version 2>&1 | head -n 1)
+java_version=$("${JAVA_HOME}/bin/java" -version 2>&1 | head -n 1)
 echo "Using Java: ${java_version}"
 echo "JAVA_HOME: ${JAVA_HOME}"
 echo ""

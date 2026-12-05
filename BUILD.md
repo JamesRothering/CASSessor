@@ -35,6 +35,12 @@ java -version
 
 **Note:** Avoid x86_64 (Intel) Java builds like IBM Semeru on Apple Silicon, as they run under Rosetta 2 emulation and may cause compatibility issues.
 
+### Gradle toolchain and CI
+
+`montecristo/build.gradle` pins a Gradle JDK 11 toolchain, so `./gradlew build` in `montecristo/` compiles and tests with a JDK 11 even if Gradle itself is
+started with another JDK, as long as a JDK 11 is installed where Gradle can find it (`JAVA_HOME`, `/usr/lib/jvm`, SDKMAN, ...). The GitHub Actions workflow
+(`.github/workflows/montecristo-ci.yml`) still selects Java 8 with `setup-java` and relies on this; changing it to 11 (`java-version: '11'`) is cosmetic.
+
 ### Manual JAVA_HOME Setup
 
 If the build script doesn't automatically detect Java 11, set `JAVA_HOME` manually:
@@ -52,7 +58,7 @@ export PATH=$JAVA_HOME/bin:$PATH
 - DSE 6.8.0 through 6.8.59 (all patch versions)
 
 **Unsupported DSE Versions:**
-- DSE 6.9.x and later (requires Java 11)
+- DSE 6.9.x and later (not verified with this project)
 - DSE 6.7.x and earlier (different jar structure)
 
 When using the `-d` option, ensure you provide a DSE 6.8.x tarball:
