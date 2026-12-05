@@ -75,7 +75,7 @@ internal class StreamingSettingsTest {
     @Test
     fun getDocumentDefault() {
 
-        val throughputConfigSetting = ConfigurationSetting("stream_throughput_outbound_megabits_per_sec", mapOf(Pair("node1", ConfigValue(false, "25000000","")), Pair("node2",ConfigValue(false, "25000000",""))))
+        val throughputConfigSetting = ConfigurationSetting("stream_throughput_outbound_megabits_per_sec", mapOf(Pair("node1", ConfigValue(false, "25000000","").also { it.display = "200" }), Pair("node2",ConfigValue(false, "25000000","").also { it.display = "200" })))
         val timeoutConfigSetting = ConfigurationSetting("streaming_socket_timeout_in_ms", mapOf(Pair("node1",ConfigValue(false, "86400000","")), Pair("node2",ConfigValue(false, "86400000",""))))
         val searcher = mockk<Searcher>(relaxed = true)
         val cluster = mockk<Cluster>(relaxed = true)
