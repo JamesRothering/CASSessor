@@ -133,4 +133,61 @@ internal class CassandraYamlParserTest {
         assertThat(cassandraYaml.lineFor("a")).isEqualTo(3)
         assertThat(cassandraYaml.lineFor("b")).isEqualTo(2)
     }
+
+    @Test
+    fun testRedactedPasswordsDoNotBreakParsing() {
+        val cassandraYaml = CassandraYamlParser.parse(
+            """
+            cluster_name: test
+            server_encryption_options:
+                internode_encryption: none
+                keystore: /etc/cassandra/keystore.jks
+                keystore_password: ****
+                truststore: /etc/cassandra/truststore.jks
+                truststore_password: ****   # redacted
+            client_encryption_options:
+                enabled: false
+                keystore_password: ********
+            num_tokens: 16
+            """.trimIndent()
+        )
+        assertThat(cassandraYaml.get("cluster_name")).isEqualTo("test")
+        assertThat(cassandraYaml.get("server_encryption_options.internode_encryption")).isEqualTo("none")
+        assertThat(cassandraYaml.get("server_encryption_options.keystore")).isEqualTo("/etc/cassandra/keystore.jks")
+        assertThat(cassandraYaml.get("server_encryption_options.keystore_password")).isEqualTo("****")
+        assertThat(cassandraYaml.get("server_encryption_options.truststore_password")).isEqualTo("****")
+        assertThat(cassandraYaml.get("client_encryption_options.keystore_password")).isEqualTo("********")
+        assertThat(cassandraYaml.get("num_tokens")).isEqualTo("16")
+        // line numbers still point at the original file
+        assertThat(cassandraYaml.lineFor("server_encryption_options.truststore")).isEqualTo(6)
+        assertThat(cassandraYaml.lineFor("num_tokens")).isEqualTo(11)
+    }
+
+    @Test
+    fun testRedactedPasswordInDseYaml() {
+        val dseYaml = DseYamlParser.parse(
+            """
+            ldap_options:
+                search_password: ****
+                server_host: ldap.example.com
+            """.trimIndent()
+        )
+        assertThat(dseYaml.get("ldap_options.server_host")).isEqualTo("ldap.example.com")
+        assertThat(dseYaml.get("ldap_options.search_password")).isEqualTo("****")
+    }
+
+    @Test
+    fun testAnotherUnparsableLineIsSkippedAndTheRestIsKept() {
+        val cassandraYaml = CassandraYamlParser.parse(
+            """
+            cluster_name: test
+            some_setting: @bad
+            num_tokens: 16
+            """.trimIndent()
+        )
+        assertThat(cassandraYaml.get("cluster_name")).isEqualTo("test")
+        assertThat(cassandraYaml.get("num_tokens")).isEqualTo("16")
+        assertThat(cassandraYaml.get("some_setting", "not_set", false)).isEqualTo("not_set")
+        assertThat(cassandraYaml.lineFor("num_tokens")).isEqualTo(3)
+    }
 }

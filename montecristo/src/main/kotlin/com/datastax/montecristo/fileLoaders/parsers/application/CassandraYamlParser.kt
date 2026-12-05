@@ -16,8 +16,6 @@
 
 package com.datastax.montecristo.fileLoaders.parsers.application
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import com.datastax.montecristo.model.application.CassandraYaml
 import java.io.File
 import org.yaml.snakeyaml.Yaml
@@ -33,15 +31,17 @@ object CassandraYamlParser {
     }
 
     fun parse(data: String): CassandraYaml {
-        val yamlReader = ObjectMapper(YAMLFactory())
-        val obj = yamlReader.readValue(data, Any::class.java)
-        val jsonWriter = ObjectMapper()
-        val json = jsonWriter.readTree(jsonWriter.writeValueAsString(obj))
-        return CassandraYaml(json, buildLineMap(data))
+        val (json, parsedText) = TolerantYamlLoader.load(data)
+        return CassandraYaml(json, buildLineMap(parsedText))
     }
 
     private fun buildLineMap(data: String): Map<String, Int> {
-        val root = Yaml().compose(data.reader()) ?: return emptyMap()
+        val root = try {
+            Yaml().compose(data.reader())
+        } catch (e: Exception) {
+            // the line numbers are only needed to resolve duplicated settings, never fail the load for them
+            null
+        } ?: return emptyMap()
         val lineNumbers = mutableMapOf<String, Int>()
         walk(root, "", lineNumbers)
         return lineNumbers

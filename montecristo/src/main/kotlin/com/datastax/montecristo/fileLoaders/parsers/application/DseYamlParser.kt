@@ -16,8 +16,6 @@
 
 package com.datastax.montecristo.fileLoaders.parsers.application
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import com.datastax.montecristo.model.application.DseYaml
 import java.io.File
 
@@ -28,10 +26,7 @@ object DseYamlParser {
     }
 
     fun parse(data: String): DseYaml {
-        val yamlReader = ObjectMapper(YAMLFactory())
-        val obj = yamlReader.readValue(data, Any::class.java)
-        val jsonWriter = ObjectMapper()
-        val json = jsonWriter.readTree(jsonWriter.writeValueAsString(obj))
+        val (json, _) = TolerantYamlLoader.load(data)
         return DseYaml(json)
     }
 }
