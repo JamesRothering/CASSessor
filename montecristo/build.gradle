@@ -98,9 +98,6 @@ dependencies {
 group = 'com.datastax'
 version = '1.0.0'
 
-sourceCompatibility = '11'
-targetCompatibility = '11'
-
 // Java 11 is required. The toolchain makes Gradle compile and test with a JDK 11 even if
 // Gradle itself was started on another JDK (e.g. CI whose setup-java step still selects 8).
 java {
