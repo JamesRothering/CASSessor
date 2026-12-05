@@ -29,6 +29,10 @@ data class ConfigurationSetting(val name: String, val values: Map<String, Config
     }
 
     // this helper is for when you are in a isConsistent=true scenario, it stops the boiler plate .entries.first.value.value occurring throughout the code
+    fun getSingleDisplayValue(): String {
+        return values.entries.first().value.getDisplayValue()
+    }
+
     fun getSingleValue(): String {
         return values.entries.first().value.getConfigValue()
     }

@@ -53,7 +53,8 @@ object CassandraYamlParser {
                 node.value.forEach { tuple ->
                     val key = (tuple.keyNode as? ScalarNode)?.value ?: return@forEach
                     val childPath = if (path.isEmpty()) key else "$path.$key"
-                    lineNumbers.putIfAbsent(childPath, tuple.keyNode.startMark.line + 1)
+                    // a key can be repeated, the value loaded is the last one so the last line is the one that is in effect
+                    lineNumbers[childPath] = tuple.keyNode.startMark.line + 1
                     walk(tuple.valueNode, childPath, lineNumbers)
                 }
             }

@@ -71,9 +71,18 @@ data class Cluster(val nodes: List<Node>,
                 val currentConfigValue = SelectedConfigValue(configSetting, currentValue, isLegacy = false, defaultValue, defaultUnits)
                 val legacyConfigValue = SelectedConfigValue(legacyConfigSetting, legacyValue, isLegacy = true, legacyDefaultValue, legacyDefaultUnits)
 
-                val selectedConfig = selectSettingValue(yaml, currentConfigValue,legacyConfigValue, this.databaseVersion.hasUnitYamlValues())
+                val supportsUnits = this.databaseVersion.hasUnitYamlValues()
+                val selectedConfig = selectSettingValue(yaml, currentConfigValue, legacyConfigValue, supportsUnits)
                 if (selectedConfig == null) {
-                    Pair(node.hostname, ConfigValue(false, legacyDefaultValue, "", legacyDefaultUnits, configSetting))
+                    // not set, so report the default that applies to this version, using the same normalised form as a set value
+                    val (defaultToUse, defaultUnitsToUse) = if (supportsUnits) Pair(defaultValue, defaultUnits) else Pair(legacyDefaultValue, legacyDefaultUnits)
+                    val normalisedDefault = if (defaultUnitsToUse.isNotEmpty() && defaultToUse.isNotEmpty()) {
+                        ByteCountHelper.parseByteCountWithRate("$defaultToUse $defaultUnitsToUse").bytes.toString()
+                    } else {
+                        defaultToUse
+                    }
+                    val shownDefault = if (supportsUnits && defaultUnits.isNotEmpty()) "$defaultValue$defaultUnits" else defaultToUse
+                    Pair(node.hostname, ConfigValue(false, normalisedDefault, "", defaultUnitsToUse, if (supportsUnits) configSetting else legacyConfigSetting).also { it.display = shownDefault })
                 } else if (legacyDefaultUnits.isNotEmpty()) {
                     val valueToParse = if (selectedConfig.isLegacy) {
                         // Add units to legacy values so they can be parsed like modern unit-bearing values.
@@ -81,7 +90,9 @@ data class Cluster(val nodes: List<Node>,
                     } else {
                         selectedConfig.value
                     }
-                    parseSetting(selectedConfig.configSetting, valueToParse, node.hostname, legacyDefaultValue, legacyDefaultUnits)
+                    val parsed = parseSetting(selectedConfig.configSetting, valueToParse, node.hostname, legacyDefaultValue, legacyDefaultUnits)
+                    parsed.second.display = selectedConfig.value
+                    parsed
                 } else {
                     Pair(node.hostname, ConfigValue( true, legacyDefaultValue, selectedConfig.value, legacyDefaultUnits, selectedConfig.configSetting))
                 }

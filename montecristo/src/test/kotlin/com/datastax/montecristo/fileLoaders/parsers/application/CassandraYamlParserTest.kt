@@ -125,4 +125,12 @@ internal class CassandraYamlParserTest {
         assertThat(configRead.values.entries.first().value.value.toInt()).isEqualTo(50_000_000)
         assertThat(configRead.values.entries.first().value.units).isEqualTo("MB")
     }
+
+    @Test
+    fun testLineForDuplicatedKeyIsTheLastOne() {
+        val cassandraYaml = CassandraYamlParser.parse("a: 1\nb: 2\na: 3\n")
+        assertThat(cassandraYaml.get("a")).isEqualTo("3")
+        assertThat(cassandraYaml.lineFor("a")).isEqualTo(3)
+        assertThat(cassandraYaml.lineFor("b")).isEqualTo(2)
+    }
 }

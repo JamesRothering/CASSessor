@@ -60,7 +60,7 @@ class CompactionSettings : DocumentSection {
             recs.near(RecommendationType.CONFIGURATION, unthrottledThroughputRecommencation)
         } else {
             if (compactionThroughputValue / concurrentCompactorsValue < 8_000_000) {
-                compactionSection.append("\n\nThe throughput per compactor is too low : ${(compactionThroughputValue / concurrentCompactorsValue)}MB/s \n")
+                compactionSection.append("\n\nThe throughput per compactor is too low : ${ByteCountHelper.humanReadableByteCount(compactionThroughputValue / concurrentCompactorsValue)}/s \n")
                 recs.immediate(RecommendationType.CONFIGURATION,throughputPerCompactorRecommendation)
             }
         }

@@ -105,4 +105,19 @@ internal class ByteCountHelperTest {
         assertEquals(ParsedByteCount(-1, "Invalid format"), ByteCountHelper.parseByteCountWithRate("1.0 QB/s"))
         assertEquals(ParsedByteCount(-1, "Invalid format"), ByteCountHelper.parseByteCountWithRate(""))
     }
+
+    @Test
+    fun testParseByteCountWithRateIsCaseInsensitiveAndAcceptsNoPrefix() {
+        assertEquals(ParsedByteCount(64_000_000, "MB"), ByteCountHelper.parseByteCountWithRate("64 mb/s"))
+        assertEquals(ParsedByteCount(67_108_864, "MiB"), ByteCountHelper.parseByteCountWithRate("64 mib/s"))
+        assertEquals(ParsedByteCount(1_000, "KB"), ByteCountHelper.parseByteCountWithRate("1kB/s"))
+        assertEquals(ParsedByteCount(512, "B"), ByteCountHelper.parseByteCountWithRate("512 B/s"))
+        assertEquals(ParsedByteCount(1_572_864, "MiB"), ByteCountHelper.parseByteCountWithRate("1.5MiB/s"))
+    }
+
+    @Test
+    fun testParseByteCountWithRateRejectsTrailingGarbage() {
+        assertEquals(ParsedByteCount(-1, "Invalid format"), ByteCountHelper.parseByteCountWithRate("64 MiB/s extra"))
+        assertEquals(ParsedByteCount(-1, "Invalid format"), ByteCountHelper.parseByteCountWithRate("MiB/s"))
+    }
 }

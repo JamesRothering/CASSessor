@@ -196,4 +196,45 @@ internal class CompactionSettingsTest {
         assertThat(template).contains("concurrent_compactors: 2")
         assertThat(template).contains("compaction_throughput: 400")
     }
+
+    private fun documentFor(yaml: String, version: DatabaseVersion, recs: MutableList<Recommendation>): String {
+        val node1 = ObjectCreators.createNode("node1", cassandraYaml = CassandraYamlParser.parse(yaml))
+        val cluster = Cluster(listOf(node1), false, false, version, mockk<Schema>(relaxed = true), mockk<BlockedTasks>(relaxed = true), mockk<IMetricServer>(relaxed = true), mutableListOf<LoadError>())
+        return CompactionSettings().getDocument(cluster, mockk<Searcher>(relaxed = true), recs, ExecutionProfile.default())
+    }
+
+    @Test
+    fun getDocumentUnsetThroughputUsesVersionDefaultLegacy() {
+        val recs: MutableList<Recommendation> = mutableListOf()
+        val template = documentFor("concurrent_compactors: 2", DatabaseVersion.latest311(), recs)
+        // the 3.11 default is 16 MB/s: it is not "too low per compactor" (8 MB/s each), it is the known low default
+        assertThat(recs.size).isEqualTo(1)
+        assertThat(recs[0].priority).isEqualTo(RecommendationPriority.NEAR)
+        assertThat(recs[0].longForm).startsWith("We recommend increasing the value of compaction throughput to 64MB/s")
+        assertThat(template).contains("compaction_throughput_mb_per_sec: 16")
+    }
+
+    @Test
+    fun getDocumentUnsetThroughputUsesVersionDefaultUnits() {
+        val recs: MutableList<Recommendation> = mutableListOf()
+        val template = documentFor("concurrent_compactors: 2", DatabaseVersion.latest50(), recs)
+        // the 5.0 default is 64MiB/s, which raises no recommendation
+        assertThat(recs.size).isEqualTo(0)
+        assertThat(template).contains("compaction_throughput: 64MiB/s")
+    }
+
+    @Test
+    fun getDocumentLowThroughputPerCompactorMessageIsHumanReadable() {
+        val recs: MutableList<Recommendation> = mutableListOf()
+        val template = documentFor("compaction_throughput_mb_per_sec: 100\nconcurrent_compactors: 16", DatabaseVersion.latest311(), recs)
+        assertThat(template).contains("The throughput per compactor is too low : 6.25 MB/s")
+    }
+
+    @Test
+    fun getDocumentShowsTheValueAsWrittenNotAsBytes() {
+        val recs: MutableList<Recommendation> = mutableListOf()
+        val template = documentFor("compaction_throughput_mb_per_sec: 128\nconcurrent_compactors: 16", DatabaseVersion.latest311(), recs)
+        assertThat(template).contains("compaction_throughput_mb_per_sec: 128 \n")
+        assertThat(template).doesNotContain("128000000")
+    }
 }

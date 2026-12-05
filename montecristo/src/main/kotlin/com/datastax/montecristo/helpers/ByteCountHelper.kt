@@ -69,24 +69,21 @@ object ByteCountHelper {
     }
 
     fun parseByteCountWithRate(rateString: String): ParsedByteCount {
-        // Parses strings like "MB/s", "MiB/s", "GiB/s", "GB/s" and returns the numeric value and unit without the rate suffix
-        // Pattern: number + unit (with optional prefix and i for binary) + optional /s or /sec
-        val parserPattern = Regex("([\\d. ]+)\\s*([EPTGMKk])(i?B)(?:/s)?(?:/sec)?", RegexOption.IGNORE_CASE)
+        // Parses strings like "B/s", "MB/s", "MiB/s", "GiB/s", "GB/s" and returns the number of bytes and the unit without the rate suffix.
+        // Pattern: number + unit (optional prefix, i for binary) + optional /s or /sec. Prefix and "iB" are case-insensitive.
+        val parserPattern = Regex("^\\s*(\\d+(?:\\.\\d+)?)\\s*([EPTGMK]?)(i?B)(?:/s(?:ec)?)?\\s*$", RegexOption.IGNORE_CASE)
         val match = parserPattern.find(rateString) ?: return ParsedByteCount(-1, "Invalid format")
 
-        val number = match.groups[1]!!.value.toDouble()
-        val prefix = match.groups[2]!!.value
-        val binaryMarker = match.groups[3]!!.value
+        val number = match.groups[1]!!.value.toBigDecimal()
+        val prefix = match.groups[2]!!.value.uppercase()
+        val binaryMarker = if (match.groups[3]!!.value.length == 2) "iB" else "B"
 
         val pow = convertPrefix(prefix)
         val base: Long = convertBinaryMarker(binaryMarker)
-        var bytes = BigDecimal(number)
-        bytes = bytes.multiply(BigDecimal.valueOf(base).pow(pow))
+        val bytes = number.multiply(BigDecimal.valueOf(base).pow(pow))
 
         // Reconstruct the unit without the /s suffix
-        val unit = prefix + binaryMarker
-
-        return ParsedByteCount(bytes.toLong(), unit)
+        return ParsedByteCount(bytes.toLong(), prefix + binaryMarker)
     }
 
     private fun convertBinaryMarker(binaryMarker: String): Long {

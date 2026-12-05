@@ -112,7 +112,7 @@ object Utils {
      * To be used when creating markdown files for the Cassandra config section, when the config element !().isConsistent()
      */
     fun displayInconsistentConfig(entries: Set<Map.Entry<String, ConfigValue>>): String {
-        val groupedByValue = entries.groupBy { entry -> entry.value.getConfigValue() }
+        val groupedByValue = entries.groupBy { entry -> entry.value.getDisplayValue() }
 
         val customParts = StringBuilder()
         groupedByValue.forEach { value ->
@@ -120,7 +120,7 @@ object Utils {
         }
         customParts.append("  \n")
         //        entries.forEach({ entry -> customParts.append(entry.key + " = " + entry.value + "\n") })
-        entries.forEach { entry -> customParts.append(entry.key + " = " + colonToEquals(entry.value.getConfigValue()) + "\n") }
+        entries.forEach { entry -> customParts.append(entry.key + " = " + colonToEquals(entry.value.getDisplayValue()) + "\n") }
 
         return customParts.toString()
     }
@@ -135,7 +135,7 @@ object Utils {
         if (configurationSetting.isConsistent()) {
             output.append("`${configurationSetting.name}` is configured as follows: \n\n")
             output.append("```\n")
-            output.append("${configurationSetting.name}: ${configurationSetting.getSingleValue()} \n")
+            output.append("${configurationSetting.name}: ${configurationSetting.getSingleDisplayValue()} \n")
             output.append("```\n\n")
         } else {
             output.append("`${configurationSetting.name}` setting is inconsistent across the cluster: \n\n")
