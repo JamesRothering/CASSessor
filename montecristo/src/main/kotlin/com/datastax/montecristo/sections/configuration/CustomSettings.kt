@@ -19,6 +19,7 @@ package com.datastax.montecristo.sections.configuration
 import com.google.common.collect.Maps
 import com.datastax.montecristo.fileLoaders.parsers.application.CassandraYamlParser
 import com.datastax.montecristo.helpers.ConfigHelper
+import com.datastax.montecristo.helpers.Network
 import com.datastax.montecristo.logs.Searcher
 import com.datastax.montecristo.model.Cluster
 import com.datastax.montecristo.model.profiles.ExecutionProfile
@@ -29,7 +30,6 @@ import com.datastax.montecristo.sections.structure.RecommendationType
 import com.datastax.montecristo.sections.structure.near
 import com.datastax.montecristo.utils.MarkdownTable
 import org.slf4j.LoggerFactory
-import java.net.URL
 
 
 class CustomSettings : DocumentSection {
@@ -82,7 +82,9 @@ class CustomSettings : DocumentSection {
 
             return if (!isDse) {
                 logger.info("Downloading configuration for Cassandra version $cassandraDatabaseVersion")
-                URL("https://raw.githubusercontent.com/apache/cassandra/cassandra-${cassandraDatabaseVersion}/conf/cassandra.yaml").readText()
+                Network.fetchText("https://raw.githubusercontent.com/apache/cassandra/cassandra-${cassandraDatabaseVersion}/conf/cassandra.yaml")
+                    ?: Network.bundledText("cassandra-${cassandraDatabaseVersion.releaseMajorMinor()}.yaml")
+                    ?: throw IllegalStateException("The base cassandra.yaml of $cassandraDatabaseVersion could not be fetched and there is none bundled for it")
             } else {
                 // DSE files have to come from the local resources
                 val resFile = this::class.java.getResource("/dse.config/${cassandraDatabaseVersion.releaseMajorMinor()}/${cassandraDatabaseVersion}/cassandra.yaml")

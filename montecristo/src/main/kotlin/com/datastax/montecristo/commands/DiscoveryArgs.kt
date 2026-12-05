@@ -31,7 +31,13 @@ class DiscoveryArgs : BaseCommand {
     @Parameter(names = ["--executionProfile", "-e"], description = "The execution config file to use, default is execution.config.")
     var executionProfilePath : String = "execution.config"
 
+    @Parameter(names = ["--offline"], description = "Do not use the network. The latest release of each version and the stock cassandra.yaml of a version come from copies bundled with Montecristo, which may not be the latest.")
+    var offline = false
+
     override fun execute() {
+        if (offline) {
+            com.datastax.montecristo.helpers.Network.goOffline()
+        }
         val p = java.nio.file.Paths.get(rootDirectory).toAbsolutePath()
         GenerateDiscoveryReport(p.toString(), this).execute()
     }

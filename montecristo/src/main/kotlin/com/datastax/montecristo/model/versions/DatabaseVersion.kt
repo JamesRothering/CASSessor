@@ -21,7 +21,7 @@ import com.datastax.montecristo.logs.Searcher
 import com.datastax.montecristo.logs.logMessageParsers.TombstoneWarningMessage
 import com.datastax.montecristo.model.versions.cassandra.*
 import com.datastax.montecristo.model.versions.dse.*
-import java.net.URL
+import com.datastax.montecristo.helpers.Network
 
 interface DatabaseVersion {
 
@@ -66,7 +66,8 @@ interface DatabaseVersion {
     fun hasUnitYamlValues() : Boolean
 
     companion object {
-        val downloadPageLines = URL("https://downloads.apache.org/cassandra/").readText().split("\n")
+        // empty when offline or when the page cannot be fetched, see Network
+        val downloadPageLines: List<String> by lazy { Network.fetchText("https://downloads.apache.org/cassandra/")?.split("\n") ?: emptyList() }
 
         fun fromString(versionIdentifier: String, isDse: Boolean = false ): DatabaseVersion {
             if (isDse)
@@ -148,8 +149,8 @@ interface DatabaseVersion {
         }
         fun latestDSE51() : DatabaseVersion {
             // Grab the release notes from github
-            val releaseNoteLines = URL("https://raw.githubusercontent.com/datastax/release-notes/master/DSE_5.1_Release_Notes.md").readText().split("\n")
-            val latestRelease = locateLatestDseRelease(releaseNoteLines, "# Release notes for 5.1.")
+            val releaseNoteLines = Network.fetchText("https://raw.githubusercontent.com/datastax/release-notes/master/DSE_5.1_Release_Notes.md")?.split("\n")
+            val latestRelease = releaseNoteLines?.let { locateLatestDseRelease(it, "# Release notes for 5.1.") } ?: bundledLatestRelease("dse.5.1")
             return fromString(latestRelease, true)
         }
         fun latestDSE60() : DatabaseVersion {
@@ -160,14 +161,14 @@ interface DatabaseVersion {
         }
         fun latestDSE68() : DatabaseVersion {
             // Grab the release notes from github
-            val releaseNoteLines = URL("https://raw.githubusercontent.com/datastax/release-notes/master/DSE_6.8_Release_Notes.md").readText().split("\n")
-            val latestRelease = locateLatestDseRelease(releaseNoteLines, "# Release notes for 6.8.")
+            val releaseNoteLines = Network.fetchText("https://raw.githubusercontent.com/datastax/release-notes/master/DSE_6.8_Release_Notes.md")?.split("\n")
+            val latestRelease = releaseNoteLines?.let { locateLatestDseRelease(it, "# Release notes for 6.8.") } ?: bundledLatestRelease("dse.6.8")
             return fromString(latestRelease, true)
         }
         fun latestDSE69() : DatabaseVersion {
             // Grab the release notes from github
-            val releaseNoteLines = URL("https://raw.githubusercontent.com/datastax/release-notes/master/DSE_6.9_Release_Notes.md").readText().split("\n")
-            val latestRelease = locateLatestDseRelease(releaseNoteLines, "# Release notes for 6.9.")
+            val releaseNoteLines = Network.fetchText("https://raw.githubusercontent.com/datastax/release-notes/master/DSE_6.9_Release_Notes.md")?.split("\n")
+            val latestRelease = releaseNoteLines?.let { locateLatestDseRelease(it, "# Release notes for 6.9.") } ?: bundledLatestRelease("dse.6.9")
             return fromString(latestRelease, true)
         }
 
@@ -180,9 +181,18 @@ interface DatabaseVersion {
 
         internal fun locateLatestOSSRelease(releaseNotePattern: String): String {
             // find the lines in the html which refer to releases of a version
-            val versionLine = downloadPageLines.filter { l -> l.contains("\"" + releaseNotePattern + ".") }.first()
+            if (Network.isOffline) {
+                return bundledLatestRelease(releaseNotePattern)
+            }
+            val versionLine = downloadPageLines.firstOrNull { l -> l.contains("\"" + releaseNotePattern + ".") }
+                ?: return bundledLatestRelease(releaseNotePattern)
             // the release number is at the end of the line
             return versionLine.substringAfter("href=\"").substringBefore("/\"")
+        }
+
+        private fun bundledLatestRelease(version: String): String {
+            return Network.bundledLatestRelease(version)
+                ?: throw IllegalStateException("The latest release of $version could not be fetched and there is no bundled copy")
         }
     }
 }
