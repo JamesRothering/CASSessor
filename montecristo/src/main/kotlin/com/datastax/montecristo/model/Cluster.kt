@@ -125,6 +125,7 @@ data class Cluster(val nodes: List<Node>,
         val shownDefault = defaultDisplay ?: default ?: definition.default
         val defaultNormalised = default ?: UnitParser.parse(definition.default, definition.kind, definition.legacyUnit)?.toString() ?: ""
 
+        val nameUsed = mutableMapOf<String, String>()
         val values = nodes.associate { node ->
             val yaml = if (configSource == ConfigSource.CASS) node.cassandraYaml else node.dseYaml
             val current = SelectedConfigValue(definition.name, yaml.get(definition.name, "not_set"), isLegacy = false, "", "")
@@ -139,14 +140,18 @@ data class Cluster(val nodes: List<Node>,
                 current.takeIf { it.value != "not_set" }
             }
             val reportedName = if (supportsUnits || !definition.hasDistinctLegacyName) definition.name else definition.legacyName!!
+            // the ConfigValue is the same whichever name the node used, so that nodes that spell the same quantity differently are consistent
             if (selected == null) {
-                Pair(node.hostname, ConfigValue(false, defaultNormalised, "", unitName, reportedName).also { it.display = shownDefault })
+                nameUsed[node.hostname] = reportedName
+                Pair(node.hostname, ConfigValue(false, defaultNormalised, "", unitName, definition.name).also { it.display = shownDefault })
             } else {
+                nameUsed[node.hostname] = selected.configSetting
                 val normalised = UnitParser.parse(selected.value, definition.kind, definition.legacyUnit)?.toString() ?: selected.value
-                Pair(node.hostname, ConfigValue(true, defaultNormalised, normalised, unitName, selected.configSetting).also { it.display = selected.value })
+                Pair(node.hostname, ConfigValue(true, defaultNormalised, normalised, unitName, definition.name).also { it.display = selected.value })
             }
         }
-        return ConfigurationSetting(name = values.values.first().configSetting, values = values)
+        // the name of the setting is the one used by the first node, as in getSetting
+        return ConfigurationSetting(name = nameUsed[nodes.first().hostname] ?: definition.name, values = values)
     }
 
     private fun selectSettingValue(
