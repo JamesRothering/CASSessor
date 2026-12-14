@@ -26,7 +26,11 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** A node that answers scripts from a table: the first rule whose key is in the script gives the output. */
-class FakeShell(private val rules: List<Pair<String, String?>>, override val sudoAllowed: Boolean = false) : NodeShell {
+class FakeShell(
+    private val rules: List<Pair<String, String?>>,
+    override val sudoAllowed: Boolean = false,
+    override val address: String? = null
+) : NodeShell {
     override val target = "fake"
     val scripts = mutableListOf<String>()
 
@@ -158,6 +162,7 @@ class CollectorTest {
         val shell = object : NodeShell {
             override val target = "fake"
             override val sudoAllowed = false
+            override val address: String? = null
             val delegate = FakeShell(listOf(
                 "ps -eo" to "$packagePs\n",
                 "\$d/cassandra.yaml" to "/etc/cassandra\n",
@@ -211,5 +216,59 @@ class CollectorTest {
         // failed steps leave no file and are in the log
         assertThat(File(node, "cloud")).doesNotExist()
         assertThat(File(node, "collection.log").readText()).contains("OK   conf/cassandra.yaml")
+    }
+
+    /** A node with cassandra.yaml but no cqlsh, as on a node where only the driver fallback can read the schema. */
+    private fun nodeWithoutCqlsh(cqlshWorks: Boolean = false) = FakeShell(listOf(
+        "ps -eo" to "$packagePs\n",
+        "\$d/cassandra.yaml" to "/etc/cassandra\n",
+        "cat '/etc/cassandra/cassandra.yaml'" to "cluster_name: Test\nrpc_address: 0.0.0.0\nbroadcast_rpc_address: 10.0.0.5\nnative_transport_port: 9142\n",
+        "command -v cqlsh" to (if (cqlshWorks) "/usr/bin/cqlsh\n" else null),
+        "DESCRIBE SCHEMA" to (if (cqlshWorks) "CREATE KEYSPACE ks WITH replication = {};\n" else null),
+        "hostname" to "node1\n",
+        "curl" to null
+    ), address = "10.0.0.6")
+
+    @Test
+    fun cqlAddressesComeFromTheYamlAndTheShellWithTheYamlPort() {
+        val collector = NodeCollector(nodeWithoutCqlsh(), CollectOptions(skipLogs = true))
+        collector.collect(File(tmp.root, "extracted/node1"))
+        // 0.0.0.0 is a listening address, not one to connect to
+        assertThat(collector.cqlAddresses().map { "${it.hostString}:${it.port}" }).containsExactly("10.0.0.5:9142", "10.0.0.6:9142")
+        assertThat(collector.cqlAddresses(9042).map { it.port }).containsOnly(9042)
+    }
+
+    @Test
+    fun schemaFallsBackToTheDriverWhenCqlshDoesNotWork() {
+        val asked = mutableListOf<String>()
+        val withDriver = Collector(tmp.root, CollectOptions(skipLogs = true), cql = CqlOptions(user = "reader"), driverSchema = { addresses, options, target ->
+            asked.addAll(addresses.map { "${it.hostString}:${it.port}" })
+            assertThat(options.user).isEqualTo("reader")
+            target.writeText("CREATE KEYSPACE ks WITH replication = {};\n")
+            null
+        })
+        withDriver.collect(listOf(nodeWithoutCqlsh()))
+        assertThat(asked).containsExactly("10.0.0.5:9142", "10.0.0.6:9142")
+        assertThat(File(tmp.root, "schema.cql").readText()).contains("CREATE KEYSPACE ks")
+    }
+
+    @Test
+    fun driverIsNotUsedWhenCqlshWorks() {
+        var driverUsed = false
+        Collector(tmp.root, CollectOptions(skipLogs = true), driverSchema = { _, _, _ -> driverUsed = true; null })
+            .collect(listOf(nodeWithoutCqlsh(cqlshWorks = true)))
+        assertThat(driverUsed).isFalse()
+        assertThat(File(tmp.root, "schema.cql").readText()).contains("CREATE KEYSPACE ks")
+    }
+
+    @Test
+    fun aFailedDriverLeavesNoSchemaFile() {
+        val messages = mutableListOf<String>()
+        Collector(tmp.root, CollectOptions(skipLogs = true), progress = { messages.add(it) }, driverSchema = { _, _, target ->
+            target.writeText("partial")
+            "10.0.0.5:9142: authentication failed"
+        }).collect(listOf(nodeWithoutCqlsh()))
+        assertThat(File(tmp.root, "schema.cql")).doesNotExist()
+        assertThat(messages.joinToString("\n")).contains("authentication failed").contains("schema: NOT collected")
     }
 }

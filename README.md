@@ -128,8 +128,13 @@ How it works:
 - **Metrics** come from `nodetool sjk mxdump` (Cassandra 4.0+), which reaches JMX the way nodetool does, so no JMX port has to be open to the
   network. Before 4.0, or when it fails, the analysis uses `nodetool tablestats`.
 - **Schema** with `cqlsh -e 'DESCRIBE SCHEMA'` on the first node where cqlsh connects (localhost, then the node's rpc/listen address).
-  The cqlsh of Cassandra 4.1 fails on Python 3.12+ (`No module named 'six.moves'`): on such nodes `pip install cassandra-driver` and set
-  `CQLSH_NO_BUNDLED=TRUE` for the user that runs it, or put the schema in `<DIR>/schema.cql` yourself.
+  When cqlsh works on no node (none installed, no Python, or the cqlsh of Cassandra 4.1 and earlier on Python 3.12+, which fails with
+  `No module named 'six.moves'`), collect reads the schema itself over CQL from the machine it runs on, with the Java driver, at the
+  nodes' `broadcast_rpc_address`/`rpc_address` and then the address it reaches them at, on `native_transport_port` (9042 by default).
+  That needs the CQL port reachable from this machine and, when the cluster has authentication, `--cql-user reader --cql-password-file FILE`;
+  `--cql-ssl` for client TLS (trust store with `JAVA_OPTS="-Djavax.net.ssl.trustStore=... -Djavax.net.ssl.trustStorePassword=..."`),
+  `--cql-port` to override the port. The report reads this schema the same as cqlsh's. As a last resort, put the output of
+  `DESCRIBE SCHEMA` in `<DIR>/schema.cql` yourself.
 - **Logs:** the newest `system.log` files up to `--max-log-mb` (512 by default) per node, decompressed. `--skip-logs` to leave them.
 - **Secrets are masked** (`****`) before anything is written: passwords in the yaml files, `-pw` and `-D...password=` in command lines,
   and password, secret and token variables in the environment.

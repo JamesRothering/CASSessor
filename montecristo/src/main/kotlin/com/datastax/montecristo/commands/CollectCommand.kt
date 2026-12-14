@@ -19,6 +19,8 @@ package com.datastax.montecristo.commands
 import com.beust.jcommander.Parameter
 import com.beust.jcommander.Parameters
 import com.datastax.montecristo.collect.CollectOptions
+import com.datastax.montecristo.collect.CqlOptions
+import com.datastax.montecristo.collect.DriverSchema
 import com.datastax.montecristo.collect.LocalShell
 import com.datastax.montecristo.collect.NodeCollector
 import com.datastax.montecristo.collect.NodeResult
@@ -31,7 +33,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
-@Parameters(commandDescription = "Collect the diagnostics of a cluster from its nodes, over SSH or on this node (--local), " +
+@Parameters(separators = "=", commandDescription = "Collect the diagnostics of a cluster from its nodes, over SSH or on this node (--local), " +
     "into the directory that the metrics and discovery commands read.")
 class CollectCommand {
 
@@ -86,8 +88,20 @@ class CollectCommand {
     @Parameter(names = ["--skip-logs"], description = "Do not copy logs")
     var skipLogs: Boolean = false
 
-    @Parameter(names = ["--skip-schema"], description = "Do not collect the schema with cqlsh")
+    @Parameter(names = ["--skip-schema"], description = "Do not collect the schema")
     var skipSchema: Boolean = false
+
+    @Parameter(names = ["--cql-user"], description = "User for reading the schema over CQL from this machine, when cqlsh on the nodes does not work")
+    var cqlUser: String? = null
+
+    @Parameter(names = ["--cql-password-file"], description = "File on this machine holding the password of --cql-user")
+    var cqlPasswordFile: String? = null
+
+    @Parameter(names = ["--cql-ssl"], description = "Use TLS for CQL from this machine (trust store from -Djavax.net.ssl.trustStore in JAVA_OPTS)")
+    var cqlSsl: Boolean = false
+
+    @Parameter(names = ["--cql-port"], description = "CQL port, when not native_transport_port in cassandra.yaml")
+    var cqlPort: Int? = null
 
     fun execute() {
         if (directory.isBlank()) {
@@ -96,7 +110,8 @@ class CollectCommand {
         }
         val base = Paths.get(directory).toAbsolutePath().toFile()
         val options = CollectOptions(confDir, logDir, nodetool, nodetoolArgs, cqlsh, cqlshArgs, maxLogMegabytes, skipLogs)
-        val results = Collector(base, options, skipSchema, parallel) { println(it) }.collect(shells(options))
+        val cql = CqlOptions(cqlUser, cqlPasswordFile, cqlSsl, cqlPort)
+        val results = Collector(base, options, skipSchema, parallel, cql, progress = { println(it) }).collect(shells(options))
         println(Collector.summary(results))
         if (results.none { it.ok }) exitProcess(1)
     }
@@ -131,7 +146,10 @@ class Collector(
     private val options: CollectOptions,
     private val skipSchema: Boolean = false,
     private val parallel: Int = 8,
-    private val progress: (String) -> Unit = {}
+    private val cql: CqlOptions = CqlOptions(),
+    private val progress: (String) -> Unit = {},
+    /** Reads the schema over CQL; replaceable in tests. Returns null on success, or why it failed. */
+    private val driverSchema: (List<java.net.InetSocketAddress>, CqlOptions, File) -> String? = DriverSchema::collect
 ) {
     private val usedFolders = mutableSetOf<String>()
 
@@ -170,8 +188,19 @@ class Collector(
 
         if (!skipSchema) {
             val schema = File(base, "schema.cql")
-            val ok = collectors.filter { it.second.ok }.any { (collector, _) -> collector.collectSchema(schema) }
-            progress(if (ok) "schema: collected" else "schema: NOT collected; the analysis needs it, put it in ${schema.path} (cqlsh -e 'DESCRIBE SCHEMA')")
+            val reached = collectors.filter { it.second.ok }.map { it.first }
+            val withCqlsh = reached.any { it.collectSchema(schema) }
+            val how = if (withCqlsh) "with cqlsh" else {
+                // cqlsh on the nodes did not work (missing, no Python, or the 4.1 cqlsh on Python 3.12+): the driver, from here
+                progress("schema: cqlsh did not work on any node, reading it over CQL from this machine")
+                val error = driverSchema(reached.flatMap { it.cqlAddresses(cql.port) }.distinct(), cql, schema)
+                if (error == null) "over CQL from this machine" else {
+                    schema.delete()
+                    progress("schema: CQL from this machine failed: $error (give --cql-user/--cql-password-file/--cql-ssl, or check that the CQL port is reachable)")
+                    null
+                }
+            }
+            progress(if (how != null) "schema: collected $how" else "schema: NOT collected; the analysis needs it, put it in ${schema.path} (cqlsh -e 'DESCRIBE SCHEMA')")
         }
         val results = collectors.map { it.second }
         File(base, "collection-summary.txt").writeText("CASSessor collection started $started, finished ${LocalDateTime.now()}\n\n${summary(results)}\n")

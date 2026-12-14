@@ -37,6 +37,9 @@
 
 
 	<!-- Send logs to both console and file audit -->
+	<!-- the Java driver, used by collect for the schema: only its warnings -->
+	<logger name="com.datastax.oss.driver" level="WARN"/>
+
 	<root level="INFO">
 		<appender-ref ref="FILE-AUDIT" />
 		<appender-ref ref="STDOUT" />

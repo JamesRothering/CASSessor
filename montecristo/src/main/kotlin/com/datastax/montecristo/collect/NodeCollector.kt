@@ -18,6 +18,7 @@ package com.datastax.montecristo.collect
 
 import org.yaml.snakeyaml.Yaml
 import java.io.File
+import java.net.InetSocketAddress
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
 
@@ -360,6 +361,17 @@ class NodeCollector(private val shell: NodeShell, private val options: CollectOp
         step("cloud/aws-az.txt", "${token}placement/availability-zone")
     }
 
+    /** The node's CQL addresses as this machine may reach them: those in cassandra.yaml, then the one we reach it at. */
+    fun cqlAddresses(portOverride: Int? = null): List<InetSocketAddress> {
+        val port = portOverride ?: cassandraYaml["native_transport_port"]?.toString()?.toIntOrNull() ?: 9042
+        val fromYaml = listOf("broadcast_rpc_address", "rpc_address", "native_transport_address")
+            .mapNotNull { cassandraYaml[it]?.toString()?.trim() }
+            .filter { it.isNotBlank() && it != "0.0.0.0" && it != "::" }
+        return (fromYaml + listOfNotNull(shell.address)).distinct()
+            .map { InetSocketAddress(it, port) }
+            .filter { !it.isUnresolved }
+    }
+
     /**
      * The schema, with `cqlsh -e 'DESCRIBE SCHEMA'` on this node, into [target]. Tries the address that clients use as well as
      * localhost, since Cassandra often listens only on the node's address.
@@ -379,12 +391,17 @@ class NodeCollector(private val shell: NodeShell, private val options: CollectOp
                 .mapNotNull { cassandraYaml[it]?.toString() }
                 .filter { it.isNotBlank() && it != "0.0.0.0" && it != "localhost" } +
             listOf("\$(hostname -i | awk '{print \$1}')")
+        var lastError = ""
         for (address in addresses.distinct()) {
             val result = shell.run(listOf(shellQuote(cqlsh), options.cqlshArgs.trim(), address, "-e 'DESCRIBE SCHEMA'").filter { it.isNotEmpty() }.joinToString(" "), target, options.longCommandTimeoutSeconds)
             if (result.ok && target.length() > 0 && target.readText().contains("CREATE KEYSPACE")) return true
+            // the last line of a Python traceback names the error
+            lastError = result.stderr.lines().lastOrNull { it.isNotBlank() }?.trim() ?: "exit ${result.exitCode}"
+            // the error is the same at every address when cqlsh itself cannot start
+            if (lastError.contains("ModuleNotFoundError") || lastError.contains("ImportError") || lastError.contains("No appropriate Python")) break
         }
         target.delete()
-        progress("${shell.target}: cqlsh could not connect; give --cqlsh-args (credentials, --ssl) or check rpc_address")
+        progress("${shell.target}: cqlsh did not work: $lastError")
         return false
     }
 }

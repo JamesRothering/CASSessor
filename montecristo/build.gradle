@@ -89,6 +89,7 @@ dependencies {
     implementation 'org.apache.lucene:lucene-core:9.12.3'  // Fixes WS-2021-0646
     implementation 'org.apache.lucene:lucene-queryparser:9.12.3'
     implementation 'com.beust:klaxon:5.6'
+    implementation 'com.datastax.oss:java-driver-core-shaded:4.17.0'  // schema over CQL when the node's cqlsh does not work (collect)
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.jetbrains.kotlin:kotlin-test:1.8.22'
     testImplementation 'org.assertj:assertj-core:3.26.3'

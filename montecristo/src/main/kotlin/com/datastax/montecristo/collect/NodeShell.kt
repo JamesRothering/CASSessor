@@ -37,6 +37,9 @@ interface NodeShell {
     /** Whether a script that fails for lack of privileges may be retried with `sudo -n`. */
     val sudoAllowed: Boolean
 
+    /** The node's name or address as this machine reaches it, for connecting over CQL, or null when unknown. */
+    val address: String?
+
     /** Runs [script] with `sh`, writing its standard output to [output]. */
     fun run(script: String, output: File, timeoutSeconds: Long = 120, sudo: Boolean = false): ShellResult
 
@@ -92,6 +95,7 @@ internal fun runProcess(command: List<String>, output: File, timeoutSeconds: Lon
 /** Runs scripts on this machine, for collecting on the node itself (`collect --local`). */
 class LocalShell(override val sudoAllowed: Boolean = false) : NodeShell {
     override val target = "localhost"
+    override val address = "127.0.0.1"
 
     override fun run(script: String, output: File, timeoutSeconds: Long, sudo: Boolean): ShellResult {
         val full = withSystemPath(script)
@@ -117,6 +121,17 @@ class SshShell(
     private val connectTimeoutSeconds: Int = 15
 ) : NodeShell {
     override val target = if (user == null) host else "$user@$host"
+
+    /** The real host name of an alias from `~/.ssh/config`, as `ssh -G` resolves it. */
+    override val address: String? by lazy {
+        val out = java.nio.file.Files.createTempFile("cassessor", ".ssh").toFile()
+        try {
+            val result = runProcess(listOf("ssh", "-G") + extraOptions + listOf(target), out, 15)
+            (if (result.ok) out.readLines().firstOrNull { it.startsWith("hostname ") }?.substringAfter(" ")?.trim() else null) ?: host
+        } finally {
+            out.delete()
+        }
+    }
 
     internal fun command(script: String, sudo: Boolean): List<String> {
         val full = withSystemPath(script)
