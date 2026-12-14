@@ -307,4 +307,12 @@ internal class ArtifactsTest() {
         assertThat(ntp).isEqualTo(Ntp("UNKNOWN_SERVER", null, null, null))
         assertThat(loadErrors).containsExactly(LoadError("node1", "No ntpq-p file found"))
     }
+
+    @Test
+    fun readAheadDeviceNamesKeepTheirDashes() {
+        val artifacts = Artifacts("/")
+        assertThat(artifacts.readAheadDeviceName("read_ahead_kb-sda.txt")).isEqualTo("sda")
+        assertThat(artifacts.readAheadDeviceName("read_ahead_kb-dm-0.txt")).isEqualTo("dm-0")
+        assertThat(artifacts.readAheadDeviceName("read_ahead_kb-nvme0n1.txt")).isEqualTo("nvme0n1")
+    }
 }

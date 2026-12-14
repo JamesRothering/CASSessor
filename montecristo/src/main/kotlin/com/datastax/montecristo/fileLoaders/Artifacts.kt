@@ -367,7 +367,7 @@ class Artifacts(
         val diskDeviceFileList = FileHelpers.getFilesWithName(File(fp, "storage").absolutePath, "read_ahead_kb-.*\\.txt")
         for (diskDevice in diskDeviceFileList) {
             try {
-                val deviceName = diskDevice.nameWithoutExtension.split("-")[1]
+                val deviceName = readAheadDeviceName(diskDevice.name)
                 val readAhead = diskDevice.readLines().firstOrNull()?.toLongOrNull()
                 val schedulerFiles = FileHelpers.getFilesWithName(File(fp, "storage").absolutePath, "scheduler-$deviceName\\.txt")
                 if (schedulerFiles.isNotEmpty()) {
@@ -387,7 +387,10 @@ class Artifacts(
         return Storage(storageLocations, diskDeviceMap, blockdev, dfSize, fstab, lsBlk)
     }
 
-    private fun getJvmSettingsFromOptions(searchDirectory: String): String {
+    /** The device of a `read_ahead_kb-<device>.txt` file. Device names may hold dashes: dm-0, md-1, nvme-... */
+    internal fun readAheadDeviceName(fileName: String): String = fileName.removeSuffix(".txt").substringAfter("read_ahead_kb-")
+
+        private fun getJvmSettingsFromOptions(searchDirectory: String): String {
         logger.info("Attempting to reconstruct JVM settings from jvm(.*-server)?.options...")
         val jvmFiles = FileHelpers.getFilesWithName(searchDirectory, "jvm(.*-server)?.options")
         if (jvmFiles.isNotEmpty()) {

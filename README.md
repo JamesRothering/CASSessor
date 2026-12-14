@@ -29,6 +29,11 @@
 >                              # -D skips dse-stats-converter, which needs DSE jars (see BUILD.md)
 >     ./run.sh -h              # then analyse a diagnostic collection, see "Analysis" below
 >
+> **Collect from the nodes yourself** (no DataStax collector, no S3, nothing installed on the nodes), see [Collecting](#collecting-from-the-nodes):
+>
+>     montecristo/build/install/montecristo/bin/montecristo collect ~/ds-discovery/my-cluster --seed node1.prod
+>     ./run.sh -e my-cluster
+>
 > Building and installing, including the optional DSE stats converter, is described in [BUILD.md](BUILD.md).
 > Issues for this fork: <https://github.com/JamesRothering/CASSessor/issues>.
 
@@ -99,6 +104,37 @@ Web Server is available at http://localhost:1313/ (bind address 127.0.0.1)
 Press Ctrl+C to stop
 ```
 
+
+## Collecting from the nodes
+
+`montecristo collect <DIR>` gathers everything the analysis reads straight from the nodes, into `<DIR>/extracted/<hostname>/`
+and `<DIR>/schema.cql`; then `./run.sh -e <issue>` (with `<DIR>` = `~/ds-discovery/<issue>`) or `montecristo metrics <DIR>` and
+`montecristo discovery <DIR>` analyse it. Run it from a machine inside the firewall that can SSH to the nodes:
+
+    montecristo collect ~/ds-discovery/prod-2026-12 --seed 10.0.0.11                 # finds the other nodes with nodetool status
+    montecristo collect DIR --hosts node1,node2,node3 --ssh-user ops --ssh-option=-J --ssh-option=bastion
+    montecristo collect DIR --hosts-file nodes.txt --sudo --nodetool-args "-u monitor -pwf /etc/cassandra/jmx.password" --cqlsh-args "--ssl"
+
+or on a node, without SSH, and copy the directory back (repeat per node into the same directory, or merge the `extracted/` folders):
+
+    montecristo collect --local /tmp/cassessor-collection
+
+How it works:
+
+- **SSH** is the system `ssh` client in batch mode: keys, the agent, `~/.ssh/config` aliases and jump hosts work as they do for you;
+  a node that would ask for a password or an unknown host key fails instead of hanging. `--sudo` retries a refused read with `sudo -n` (never prompts).
+- **Read only.** Nothing is installed or changed on the nodes. The installation (package or tarball) is found from the running
+  Cassandra process: its config, log and data directories and its nodetool; `--conf-dir`, `--log-dir`, `--nodetool` and `--cqlsh` override.
+- **Metrics** come from `nodetool sjk mxdump` (Cassandra 4.0+), which reaches JMX the way nodetool does, so no JMX port has to be open to the
+  network. Before 4.0, or when it fails, the analysis uses `nodetool tablestats`.
+- **Schema** with `cqlsh -e 'DESCRIBE SCHEMA'` on the first node where cqlsh connects (localhost, then the node's rpc/listen address).
+  The cqlsh of Cassandra 4.1 fails on Python 3.12+ (`No module named 'six.moves'`): on such nodes `pip install cassandra-driver` and set
+  `CQLSH_NO_BUNDLED=TRUE` for the user that runs it, or put the schema in `<DIR>/schema.cql` yourself.
+- **Logs:** the newest `system.log` files up to `--max-log-mb` (512 by default) per node, decompressed. `--skip-logs` to leave them.
+- **Secrets are masked** (`****`) before anything is written: passwords in the yaml files, `-pw` and `-D...password=` in command lines,
+  and password, secret and token variables in the environment.
+- Every node folder has a `collection.log` of what was collected and what failed; `<DIR>/collection-summary.txt` sums up the nodes.
+  A failed step only costs its section of the report.
 
 ## Offline mode
 
