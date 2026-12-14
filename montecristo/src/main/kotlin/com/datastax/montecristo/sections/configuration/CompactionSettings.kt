@@ -17,6 +17,7 @@
 package com.datastax.montecristo.sections.configuration
 
 import com.datastax.montecristo.helpers.ByteCountHelper
+import com.datastax.montecristo.helpers.ByteCountHelperUnits
 import com.datastax.montecristo.helpers.Utils
 import com.datastax.montecristo.logs.Searcher
 import com.datastax.montecristo.model.Cluster
@@ -31,7 +32,7 @@ import com.datastax.montecristo.sections.structure.near
 class CompactionSettings : DocumentSection {
     /**
     Check the number of concurrent compactors and the maximum compaction throughput.
-    If there is less than 16MB/s per compactor, we will advise to either lower the number
+    If there is less than 8MiB/s per compactor, we will advise to either lower the number
     of compactors, or raise the compaction throughput.
 
     we should really be getting this out of the DB 2555:org.apache.cassandra.db{type=CompactionManager}[]CoreCompactorThreads: 2
@@ -46,7 +47,12 @@ class CompactionSettings : DocumentSection {
         val args = super.createDocArgs(cluster)
         val compactionSection = StringBuilder()
 
-        val compactionThroughput = cluster.getSetting(ConfigSource.CASS,"compaction_throughput", "64","MiB/s", "compaction_throughput_mb_per_sec",  "16", "MB/s")
+        // Cassandra reads compaction_throughput_mb_per_sec as MiB/s, like compaction_throughput. The default is 16 before 4.1.
+        val compactionThroughput = if (cluster.databaseVersion.hasUnitYamlValues()) {
+            cluster.getUnitSetting("compaction_throughput")
+        } else {
+            cluster.getUnitSetting("compaction_throughput", ConfigSource.CASS, (16 * MIB).toString(), "16")
+        }
 
         val concurrentCompactors = cluster.getSetting("concurrent_compactors", ConfigSource.CASS, "2")
 
@@ -59,22 +65,22 @@ class CompactionSettings : DocumentSection {
         if (compactionThroughputValue == 0L) {
             recs.near(RecommendationType.CONFIGURATION, unthrottledThroughputRecommencation)
         } else {
-            if (compactionThroughputValue / concurrentCompactorsValue < 8_000_000) {
-                compactionSection.append("\n\nThe throughput per compactor is too low : ${ByteCountHelper.humanReadableByteCount(compactionThroughputValue / concurrentCompactorsValue)}/s \n")
+            if (compactionThroughputValue / concurrentCompactorsValue < 8 * MIB) {
+                compactionSection.append("\n\nThe throughput per compactor is too low : ${ByteCountHelper.humanReadableByteCount(compactionThroughputValue / concurrentCompactorsValue, ByteCountHelperUnits.BINARY)}/s \n")
                 recs.immediate(RecommendationType.CONFIGURATION,throughputPerCompactorRecommendation)
             }
         }
 
-        if (compactionThroughputValue == 16_000_000L) {
+        if (compactionThroughputValue == 16 * MIB) {
             // This can lead to compaction lagging behind in write heavy/LCS workloads, and the hardware can most probably handle more.
             recs.near(RecommendationType.CONFIGURATION,"""
-                We recommend increasing the value of compaction throughput to 64MB/s, unless Cassandra is running on a single spinning disk.
-                The default compaction throttling to 16MB/s is usually too low for write-heavy workloads and modern hardware can handle higher values.
+                We recommend increasing the value of compaction throughput to 64MiB/s, unless Cassandra is running on a single spinning disk.
+                The default compaction throttling to 16MiB/s is usually too low for write-heavy workloads and modern hardware can handle higher values.
             """.trimIndent().replace('\n', ' '))
         }
 
-        if (compactionThroughputValue > 200_000_000) {
-            recs.near(RecommendationType.CONFIGURATION,"The compaction throughput has been set to ${ByteCountHelper.humanReadableByteCount(compactionThroughputValue)}/s, which is unusually high. We recommend reviewing the reason that the setting was altered to be this high.")
+        if (compactionThroughputValue > 200 * MIB) {
+            recs.near(RecommendationType.CONFIGURATION,"The compaction throughput has been set to ${ByteCountHelper.humanReadableByteCount(compactionThroughputValue, ByteCountHelperUnits.BINARY)}/s, which is unusually high. We recommend reviewing the reason that the setting was altered to be this high.")
         }
 
         args["compactionSettings"] = compactionSection.toString()
@@ -83,7 +89,11 @@ class CompactionSettings : DocumentSection {
         return compileAndExecute("configuration/configuration_compaction.md", args)
     }
 
-    private val throughputPerCompactorRecommendation = "We recommend giving at least 8 MB/s of throughput to each compactor in order to avoid heap pressure due to excessive throttling."
-    private val unthrottledThroughputRecommencation = "The compaction is currently un-throttled. We recommend decreasing this value to 64MB/s for clusters using SSD storage and 16MB/s for clusters using spinning disks."
+    private companion object {
+        const val MIB = 1024L * 1024
+    }
+
+    private val throughputPerCompactorRecommendation = "We recommend giving at least 8 MiB/s of throughput to each compactor in order to avoid heap pressure due to excessive throttling."
+    private val unthrottledThroughputRecommencation = "The compaction is currently un-throttled. We recommend decreasing this value to 64MiB/s for clusters using SSD storage and 16MiB/s for clusters using spinning disks."
 
 }

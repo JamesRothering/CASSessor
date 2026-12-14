@@ -81,7 +81,7 @@ internal class CompactionSettingsTest {
         val template = compactor.getDocument(cluster, searcher, recs, ExecutionProfile.default())
         assertThat(recs.size).isEqualTo(1)
         assertThat(recs[0].priority).isEqualTo(RecommendationPriority.IMMEDIATE)
-        assertThat(recs[0].longForm).isEqualTo("We recommend giving at least 8 MB/s of throughput to each compactor in order to avoid heap pressure due to excessive throttling.")
+        assertThat(recs[0].longForm).isEqualTo("We recommend giving at least 8 MiB/s of throughput to each compactor in order to avoid heap pressure due to excessive throttling.")
         assertThat(template).contains("concurrent_compactors: 16")
         assertThat(template).contains("compaction_throughput_mb_per_sec: 100")
     }
@@ -108,7 +108,7 @@ internal class CompactionSettingsTest {
         val template = compactor.getDocument(cluster, searcher, recs, ExecutionProfile.default())
         assertThat(recs.size).isEqualTo(1)
         assertThat(recs[0].priority).isEqualTo(RecommendationPriority.NEAR)
-        assertThat(recs[0].longForm).isEqualTo("We recommend increasing the value of compaction throughput to 64MB/s, unless Cassandra is running on a single spinning disk. The default compaction throttling to 16MB/s is usually too low for write-heavy workloads and modern hardware can handle higher values.")
+        assertThat(recs[0].longForm).isEqualTo("We recommend increasing the value of compaction throughput to 64MiB/s, unless Cassandra is running on a single spinning disk. The default compaction throttling to 16MiB/s is usually too low for write-heavy workloads and modern hardware can handle higher values.")
         assertThat(template).contains("concurrent_compactors: 2")
         assertThat(template).contains("compaction_throughput_mb_per_sec: 16")
     }
@@ -135,7 +135,7 @@ internal class CompactionSettingsTest {
         val template = compactor.getDocument(cluster, searcher, recs, ExecutionProfile.default())
         assertThat(recs.size).isEqualTo(1)
         assertThat(recs[0].priority).isEqualTo(RecommendationPriority.NEAR)
-        assertThat(recs[0].longForm).isEqualTo("The compaction is currently un-throttled. We recommend decreasing this value to 64MB/s for clusters using SSD storage and 16MB/s for clusters using spinning disks.")
+        assertThat(recs[0].longForm).isEqualTo("The compaction is currently un-throttled. We recommend decreasing this value to 64MiB/s for clusters using SSD storage and 16MiB/s for clusters using spinning disks.")
         assertThat(template).contains("concurrent_compactors: 2")
         assertThat(template).contains("compaction_throughput_mb_per_sec: 0")
     }
@@ -163,7 +163,7 @@ internal class CompactionSettingsTest {
         val template = compactor.getDocument(cluster, searcher, recs, ExecutionProfile.default())
         assertThat(recs.size).isEqualTo(1)
         assertThat(recs[0].priority).isEqualTo(RecommendationPriority.NEAR)
-        assertThat(recs[0].longForm).isEqualTo("The compaction throughput has been set to 400.0 MB/s, which is unusually high. We recommend reviewing the reason that the setting was altered to be this high.")
+        assertThat(recs[0].longForm).isEqualTo("The compaction throughput has been set to 400.0 MiB/s, which is unusually high. We recommend reviewing the reason that the setting was altered to be this high.")
         assertThat(template).contains("concurrent_compactors: 2")
         assertThat(template).contains("compaction_throughput_mb_per_sec: 400")
     }
@@ -174,7 +174,7 @@ internal class CompactionSettingsTest {
 
         val cassandraYaml = CassandraYamlParser.parse(
             """
-            compaction_throughput: 400MB/s
+            compaction_throughput: 400MiB/s
             concurrent_compactors: 2
  
             """.trimIndent()
@@ -192,7 +192,7 @@ internal class CompactionSettingsTest {
         val template = compactor.getDocument(cluster, searcher, recs, ExecutionProfile.default())
         assertThat(recs.size).isEqualTo(1)
         assertThat(recs[0].priority).isEqualTo(RecommendationPriority.NEAR)
-        assertThat(recs[0].longForm).isEqualTo("The compaction throughput has been set to 400.0 MB/s, which is unusually high. We recommend reviewing the reason that the setting was altered to be this high.")
+        assertThat(recs[0].longForm).isEqualTo("The compaction throughput has been set to 400.0 MiB/s, which is unusually high. We recommend reviewing the reason that the setting was altered to be this high.")
         assertThat(template).contains("concurrent_compactors: 2")
         assertThat(template).contains("compaction_throughput: 400")
     }
@@ -207,10 +207,10 @@ internal class CompactionSettingsTest {
     fun getDocumentUnsetThroughputUsesVersionDefaultLegacy() {
         val recs: MutableList<Recommendation> = mutableListOf()
         val template = documentFor("concurrent_compactors: 2", DatabaseVersion.latest311(), recs)
-        // the 3.11 default is 16 MB/s: it is not "too low per compactor" (8 MB/s each), it is the known low default
+        // the 3.11 default is 16 MiB/s: it is not "too low per compactor" (8 MiB/s each), it is the known low default
         assertThat(recs.size).isEqualTo(1)
         assertThat(recs[0].priority).isEqualTo(RecommendationPriority.NEAR)
-        assertThat(recs[0].longForm).startsWith("We recommend increasing the value of compaction throughput to 64MB/s")
+        assertThat(recs[0].longForm).startsWith("We recommend increasing the value of compaction throughput to 64MiB/s")
         assertThat(template).contains("compaction_throughput_mb_per_sec: 16")
     }
 
@@ -227,7 +227,7 @@ internal class CompactionSettingsTest {
     fun getDocumentLowThroughputPerCompactorMessageIsHumanReadable() {
         val recs: MutableList<Recommendation> = mutableListOf()
         val template = documentFor("compaction_throughput_mb_per_sec: 100\nconcurrent_compactors: 16", DatabaseVersion.latest311(), recs)
-        assertThat(template).contains("The throughput per compactor is too low : 6.25 MB/s")
+        assertThat(template).contains("The throughput per compactor is too low : 6.25 MiB/s")
     }
 
     @Test
@@ -236,5 +236,24 @@ internal class CompactionSettingsTest {
         val template = documentFor("compaction_throughput_mb_per_sec: 128\nconcurrent_compactors: 16", DatabaseVersion.latest311(), recs)
         assertThat(template).contains("compaction_throughput_mb_per_sec: 128 \n")
         assertThat(template).doesNotContain("128000000")
+    }
+
+    @Test
+    fun getDocumentLegacyThroughputIsReadAsMebibytes() {
+        // Cassandra reads compaction_throughput_mb_per_sec as MiB/s: 16 is the same as 16MiB/s, the known low default
+        val legacy: MutableList<Recommendation> = mutableListOf()
+        documentFor("compaction_throughput_mb_per_sec: 16\nconcurrent_compactors: 2", DatabaseVersion.latest50(), legacy)
+        val units: MutableList<Recommendation> = mutableListOf()
+        documentFor("compaction_throughput: 16MiB/s\nconcurrent_compactors: 2", DatabaseVersion.latest50(), units)
+        assertThat(legacy.map { it.longForm }).isEqualTo(units.map { it.longForm })
+        assertThat(legacy.single().longForm).startsWith("We recommend increasing the value of compaction throughput to 64MiB/s")
+    }
+
+    @Test
+    fun getDocumentTwoHundredMebibytesIsNotUnusuallyHigh() {
+        // the limit is 200 MiB/s; read as decimal megabytes, 200MiB/s was 209.7 MB/s and above it
+        val recs: MutableList<Recommendation> = mutableListOf()
+        documentFor("compaction_throughput: 200MiB/s\nconcurrent_compactors: 2", DatabaseVersion.latest50(), recs)
+        assertThat(recs).isEmpty()
     }
 }
