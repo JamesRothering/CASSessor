@@ -29,7 +29,9 @@ This file lists what the CASSessor fork adds to [datastax-labs/Montecristo](http
 - [#21](https://github.com/datastax-labs/Montecristo/issues/21): *Conflicting settings* section for a setting present under both its legacy and new name. Tests: `ConflictingSettingsSectionTest`.
 - [#15](https://github.com/datastax-labs/Montecristo/issues/15): offline mode (`--offline`, `MONTECRISTO_OFFLINE`, `-Dmontecristo.offline`) with bundled release lists and base cassandra.yaml files; a failed fetch no longer aborts the run. Tests: `NetworkTest`.
 
-### Known limitations
+### Other fixes
 
-- CI workflow changes of upstream #19 (Java 11 in `setup-java`) are not applied: the token used to maintain this fork cannot push workflow files. The Gradle toolchain makes the build independent of it.
-- The legacy `compaction_throughput_mb_per_sec` is treated as decimal megabytes by the compaction section (upstream #20 behaviour); Cassandra itself reads it as MiB/s.
+- The compaction section reads `compaction_throughput` and the legacy `compaction_throughput_mb_per_sec` as MiB/s, as Cassandra does, through `Cluster.getUnitSetting`
+  (was decimal megabytes, upstream #20 behaviour). `compaction_throughput: 16MiB/s` now gets the low default advice like `compaction_throughput_mb_per_sec: 16`, and `200MiB/s` is no longer
+  "unusually high". Thresholds and advice are in MiB/s. Tests: `CompactionSettingsTest.getDocumentLegacyThroughputIsReadAsMebibytes`, `getDocumentTwoHundredMebibytesIsNotUnusuallyHigh`.
+- CI builds with Java 11 (the CI part of upstream #19), with current `checkout` / `setup-java` actions.
