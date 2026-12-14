@@ -29,7 +29,23 @@ This file lists what the CASSessor fork adds to [datastax-labs/Montecristo](http
 - [#21](https://github.com/datastax-labs/Montecristo/issues/21): *Conflicting settings* section for a setting present under both its legacy and new name. Tests: `ConflictingSettingsSectionTest`.
 - [#15](https://github.com/datastax-labs/Montecristo/issues/15): offline mode (`--offline`, `MONTECRISTO_OFFLINE`, `-Dmontecristo.offline`) with bundled release lists and base cassandra.yaml files; a failed fetch no longer aborts the run. Tests: `NetworkTest`.
 
+### Collecting without the DataStax collector
+
+- `montecristo collect`: collects the diagnostics straight from the nodes over SSH (system `ssh`, batch mode; `--hosts`, `--hosts-file` or
+  `--seed` to find the nodes with nodetool status) or on the node itself (`--local`), into the layout the analysis reads. No S3 dead drop,
+  no encryption step, nothing installed on the nodes, read only. Locations come from the running Cassandra process (package or tarball,
+  relative paths resolved). Metrics with `nodetool sjk mxdump` (4.0+), so no JMX port has to be open to the network; schema with cqlsh.
+  Secrets in yaml files, command lines and the environment are masked before they are written. A `collection.log` per node.
+  Tests: `CollectorTest`. Checked end to end against Cassandra 4.1.12: collect, metrics, discovery.
+- `run.sh` wrote the literal `BUCKET_ISSUE_FOLDER` into `issue.txt`.
+- `mkhugozip.sh` falls back to Python when there is no `zip` command.
+
 ### Other fixes
+
+- The GC is detected as CMS from `-XX:+UseConcMarkSweepGC` alone (Java 9+ has no ParNew; Cassandra 4.x on Java 11), and CMS without
+  `-Xmn` no longer stops the run with a NullPointerException. Tests: `JvmSettingsParserTest.cmsOnJava11WithoutParNew`, `cmsWithoutXmnDoesNotFail`.
+- Storage: the read ahead of a device with a dash in its name (`dm-0`, LVM / device mapper) was looked up as `dm` and not shown.
+  Test: `ArtifactsTest.readAheadDeviceNamesKeepTheirDashes`.
 
 - The compaction section reads `compaction_throughput` and the legacy `compaction_throughput_mb_per_sec` as MiB/s, as Cassandra does, through `Cluster.getUnitSetting`
   (was decimal megabytes, upstream #20 behaviour). `compaction_throughput: 16MiB/s` now gets the low default advice like `compaction_throughput_mb_per_sec: 16`, and `200MiB/s` is no longer

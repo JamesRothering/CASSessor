@@ -18,6 +18,7 @@ package com.datastax.montecristo
 
 import com.beust.jcommander.JCommander
 import com.datastax.montecristo.commands.BaseCommand
+import com.datastax.montecristo.commands.CollectCommand
 import com.datastax.montecristo.commands.DiscoveryArgs
 import com.datastax.montecristo.commands.GenerateDB
 import java.util.*
@@ -39,11 +40,13 @@ fun main(args: Array<String>) {
     val cm = CommandMain()
     val discovery = DiscoveryArgs()
     val generateDB = GenerateDB()
+    val collect = CollectCommand()
 
     val jc = JCommander.newBuilder()
             .addObject(cm)
             .addCommand("discovery", discovery)
             .addCommand("metrics", generateDB)
+            .addCommand("collect", collect)
             .build()
 
     jc.programName = "Montecristo by DataStax"
@@ -53,6 +56,7 @@ fun main(args: Array<String>) {
     when(jc.parsedCommand) {
         "discovery" -> discovery.execute()
         "metrics" -> generateDB.execute()
+        "collect" -> collect.execute()
         else -> jc.usage()
     }
 }

@@ -29,12 +29,14 @@ object JVMSettingsParser {
         val newGenSizeRegex = Regex("-Xmn([0-9]+[mMgG]{1})")
         val newGenG1SizeRegex = Regex("-XX:NewSize=([0-9]+[mMgG]{1})")
         val gcFlagsRegex = Regex("(-XX:[\\S\\w]*)|(-Xloggc:[\\S\\w]*)")
-        val usesCMS = cassandraCommandLine.contains("UseParNewGC")
+        // Java 9+ has no ParNew: CMS is then -XX:+UseConcMarkSweepGC alone (Cassandra 4.x jvm11-server.options)
+        val usesCMS = cassandraCommandLine.contains("UseParNewGC") || cassandraCommandLine.contains("-XX:+UseConcMarkSweepGC")
         val usesG1 = cassandraCommandLine.contains("-XX:+UseG1GC")
         val heapSize: Long = if (heapSizeRegex.find(cassandraCommandLine) != null) parseHeapSize(heapSizeRegex.find(cassandraCommandLine)!!.groups[1]!!.value) else 1
         var newGenSize: Long? = null
         newGenSize = if (usesCMS) {
-            parseHeapSize(newGenSizeRegex.find(cassandraCommandLine)!!.groups[1]!!.value)
+            // -Xmn may be left to the JVM
+            newGenSizeRegex.find(cassandraCommandLine)?.groups?.get(1)?.value?.let { parseHeapSize(it) } ?: 0
         } else {
             // newsize might not be specified
             val matchResult = newGenG1SizeRegex.find(cassandraCommandLine)

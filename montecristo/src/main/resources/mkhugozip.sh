@@ -13,5 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 cd hugo
-zip -r ../hugo.zip *
+if command -v zip >/dev/null; then
+    zip -r ../hugo.zip *
+else
+    # no zip command: python's zipfile, which also writes the directory entries that the report extraction needs
+    rm -f ../hugo.zip
+    python3 -m zipfile -c ../hugo.zip * || exit 1
+fi
 

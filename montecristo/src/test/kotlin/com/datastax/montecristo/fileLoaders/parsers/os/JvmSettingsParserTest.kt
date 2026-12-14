@@ -87,4 +87,19 @@ internal class JvmSettingsParserTest {
         assertThat(jvmSettings.gcFlags.sorted()).isEqualTo(G1_ArgAsList.sorted())
     }
 
+
+    @Test
+    fun cmsOnJava11WithoutParNew() {
+        // Cassandra 4.x on Java 11: no -XX:+UseParNewGC, which Java 9+ removed
+        val settings = JVMSettingsParser.parse("java -Xms1G -Xmx1G -Xmn200M -XX:+UseConcMarkSweepGC -XX:+CMSParallelRemarkEnabled org.apache.cassandra.service.CassandraDaemon")
+        assertThat(settings.gcAlgorithm).isEqualTo(GCAlgorithm.CMS)
+        assertThat(settings.newGenSize).isEqualTo(200L * 1024 * 1024)
+    }
+
+    @Test
+    fun cmsWithoutXmnDoesNotFail() {
+        val settings = JVMSettingsParser.parse("-XX:+UseParNewGC -XX:+UseConcMarkSweepGC -Xmx8G")
+        assertThat(settings.gcAlgorithm).isEqualTo(GCAlgorithm.CMS)
+        assertThat(settings.newGenSize).isEqualTo(0L)
+    }
 }
