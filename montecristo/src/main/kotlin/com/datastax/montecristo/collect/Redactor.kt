@@ -50,6 +50,25 @@ object Redactor {
         if (m == null) line else m.groupValues[1] + MASK
     }
 
+    // sstablemetadata prints partition keys with the first and last tokens, `First token: 1151423 (customer-alice)`
+    // (`(key=...)` in some versions), and clustering values; the analysis needs neither
+    private val tokenWithKey = Regex("^(\\s*(?:First|Last) token:\\s*\\S+\\s*)\\(.*\\)\\s*$")
+    private val keyOrClusteringLine = Regex(
+        "^(\\s*(?:covered clusterings|minClusteringValues|maxClusteringValues|minClustringValues|maxClustringValues|First key|Last key|Partition key|Min key|Max key)\\s*:).*$",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** Masks the partition keys and clustering values in sstablemetadata output, which are data, not metadata. */
+    fun sstableMetadata(text: String): String = text.lines().joinToString("\n") { line ->
+        val token = tokenWithKey.find(line)
+        val key = keyOrClusteringLine.find(line)
+        when {
+            token != null -> token.groupValues[1] + "($MASK)"
+            key != null -> key.groupValues[1] + " " + MASK
+            else -> line
+        }
+    }
+
     fun redactFile(file: File, redact: (String) -> String) {
         if (file.isFile) file.writeText(redact(file.readText()))
     }

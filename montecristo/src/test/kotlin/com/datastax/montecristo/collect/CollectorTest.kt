@@ -271,4 +271,16 @@ class CollectorTest {
         assertThat(File(tmp.root, "schema.cql")).doesNotExist()
         assertThat(messages.joinToString("\n")).contains("authentication failed").contains("schema: NOT collected")
     }
+
+    @Test
+    fun saysWhyASeedGaveNoNodes() {
+        val unreachable = object : NodeShell {
+            override val target = "seed"
+            override val sudoAllowed = false
+            override val address: String? = null
+            override fun run(script: String, output: File, timeoutSeconds: Long, sudo: Boolean) = ShellResult(255, "Host key verification failed.")
+        }
+        assertThat(Collector.whyNoNodes(unreachable)).isEqualTo("cannot run a command there: Host key verification failed.")
+        assertThat(Collector.whyNoNodes(FakeShell(listOf("true" to "")))).startsWith("nodetool status listed no nodes")
+    }
 }

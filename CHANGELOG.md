@@ -37,6 +37,31 @@ This file lists what the CASSessor fork adds to [datastax-labs/Montecristo](http
   relative paths resolved). Metrics with `nodetool sjk mxdump` (4.0+), so no JMX port has to be open to the network; schema with cqlsh.
   Secrets in yaml files, command lines and the environment are masked before they are written. A `collection.log` per node.
   Tests: `CollectorTest`. Checked end to end against Cassandra 4.1.12: collect, metrics, discovery.
+- DSE nodes (checked end to end against DSE 6.8.66 with Search, over SSH): `collect` gathers what the report reads for DSE.
+  - SSTable statistics (row counts in the Astra operations section, incremental repair detection) were not collected at all.
+    They are now read on the node by its own `sstablemetadata`, which reads DSE 6 `bti` and Cassandra 5.0 sstables that the
+    bundled Cassandra 4.0 reader cannot, so dse-stats-converter and the DSE jars are not needed. Partition keys and clustering
+    values are masked. Without `sstablemetadata` on the node the `Statistics.db` files are copied, in one tar stream.
+    The analysis now takes an sstable's `.txt` where there is one and its `.db` otherwise (was: all `.txt` or all `.db`).
+  - The `solrconfig.xml` of each DSE Search core (`solr/<keyspace.table>/`, the Solr guardrail checks), with dsetool; cores are
+    found from `solr.data`, so no cqlsh is needed.
+  - `dse.yaml` was not found in a tarball install (`resources/dse/conf`), and the data directory was taken from
+    `cassandra.storagedir`, which DSE sets to a directory that need not exist; the existing one is used.
+  - `sjk mxdump` stops half way on a DSE Search node (Tomcat's `WebappLoader` is not serializable), which left no JMX metrics;
+    the `org.apache.cassandra.*`, `java.lang` and `java.nio` domains are then dumped one by one and merged.
+  - Options `--sstablemetadata`, `--skip-sstable-statistics`, `--dsetool`, `--dsetool-args`. Tests: `DseCollectTest`.
+- Found by the end-to-end test against 3-node Cassandra 4.1 and 5.0 clusters over SSH (`test/collect-e2e/`):
+  - nodetool, sstablemetadata and dsetool failed with "Unable to find java executable" over SSH when java is not on the PATH of a
+    non-interactive session (JDK under /opt, JAVA_HOME set only for the service): JAVA_HOME is set, when unset, to the Java that
+    runs the node, from its command line.
+  - `--seed` said "No nodes found" when SSH itself failed; it now gives ssh's message, or says that nodetool status listed no nodes.
+  - The I/O scheduler of a device-mapper device (LVM, dm-crypt) was never collected, as it has none: it is read from the disk under it.
+  - **Incremental repair was never detected on Cassandra 4.0+, and repaired tables had 0 rows**: sstablemetadata prints a repaired
+    sstable as `Repaired at: 1797320052638 (12/15/2026 07:34:12)`, which the parser could not read as a number, so the whole sstable
+    was dropped. Test: `SSTableStatisticsParserTest.aRepairedSSTableOfCassandra4HasItsRowsAndIsIncrementallyRepaired`.
+- The data device is found from the mount's major:minor (`/sys/dev/block`) when the device file that `df` names is not there.
+- Hinted handoff section: no `NoSuchElementException` when tpstats has no hints pool (DSE 6.x) and the logs have no hints.
+  Test: `HintedHandoffTasksTest.getDocumentWithoutAHintsPoolOrLogHintsDoesNotFail`.
 - `run.sh` wrote the literal `BUCKET_ISSUE_FOLDER` into `issue.txt`.
 - `mkhugozip.sh` falls back to Python when there is no `zip` command.
 

@@ -57,10 +57,9 @@ object SSTableStatisticsParser {
                 // to get the keyspace / tablename, we need to parse the file path
                 val ksTbl = extractKeyspaceTableFromFile(file)
                 // to get the row count, parse the data itself
-                val rowCountText = rawData.firstOrNull { it.startsWith("totalRows") } ?: "totalRows: 0"
-                val repairedAtText = rawData.firstOrNull { it.startsWith("Repaired at")} ?: "Repaired at: 0"
-                val rowCount = rowCountText.split(":")[1].trim().toLong()
-                val repairedAt = repairedAtText.split(":")[1].trim().toLong()
+                // the number after the name: Cassandra 4.0+ adds the date to a repaired sstable, `Repaired at: 1797320052638 (12/15/2026 07:34:12)`
+                val rowCount = firstNumber(rawData, "totalRows")
+                val repairedAt = firstNumber(rawData, "Repaired at")
                 val hasBeenIncrementallyRepaired = repairedAt > 0
                 SingleSSTableStatistic(ksTbl, rowCount, hasBeenIncrementallyRepaired)
             } catch (ex : Exception) {
@@ -71,6 +70,12 @@ object SSTableStatisticsParser {
         }.toList()
         return SSTableStatistics(results)
     }
+
+    private val leadingNumber = Regex("^\\s*(-?\\d+)")
+
+    /** The number that follows `name:` on the first line that starts with [name], 0 when there is none. */
+    internal fun firstNumber(lines: List<String>, name: String): Long =
+        lines.firstOrNull { it.startsWith(name) }?.substringAfter(":")?.let { leadingNumber.find(it)?.groupValues?.get(1)?.toLongOrNull() } ?: 0L
 
     internal fun extractKeyspaceTableFromFile(file : File) : String {
         // The file exists in a path which is along the lines of

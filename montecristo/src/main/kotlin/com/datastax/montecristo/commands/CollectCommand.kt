@@ -88,6 +88,18 @@ class CollectCommand {
     @Parameter(names = ["--skip-logs"], description = "Do not copy logs")
     var skipLogs: Boolean = false
 
+    @Parameter(names = ["--sstablemetadata"], description = "Path of sstablemetadata on the nodes, when it is not on the PATH or in the installation")
+    var sstablemetadata: String? = null
+
+    @Parameter(names = ["--skip-sstable-statistics"], description = "Do not read the sstable statistics (row counts, incremental repair)")
+    var skipSSTableStatistics: Boolean = false
+
+    @Parameter(names = ["--dsetool"], description = "DSE: path of dsetool on the nodes")
+    var dsetool: String? = null
+
+    @Parameter(names = ["--dsetool-args"], description = "DSE: arguments for dsetool, e.g. \"-l monitor -p secret\" (dsetool's options, not nodetool's)")
+    var dsetoolArgs: String = ""
+
     @Parameter(names = ["--skip-schema"], description = "Do not collect the schema")
     var skipSchema: Boolean = false
 
@@ -109,7 +121,8 @@ class CollectCommand {
             exitProcess(2)
         }
         val base = Paths.get(directory).toAbsolutePath().toFile()
-        val options = CollectOptions(confDir, logDir, nodetool, nodetoolArgs, cqlsh, cqlshArgs, maxLogMegabytes, skipLogs)
+        val options = CollectOptions(confDir, logDir, nodetool, nodetoolArgs, cqlsh, cqlshArgs, maxLogMegabytes, skipLogs,
+            sstablemetadata = sstablemetadata, skipSSTableStatistics = skipSSTableStatistics, dsetool = dsetool, dsetoolArgs = dsetoolArgs)
         val cql = CqlOptions(cqlUser, cqlPasswordFile, cqlSsl, cqlPort)
         val results = Collector(base, options, skipSchema, parallel, cql, progress = { println(it) }).collect(shells(options))
         println(Collector.summary(results))
@@ -122,9 +135,10 @@ class CollectCommand {
             .map { it.substringBefore("#").trim() }
             .filter { it.isNotEmpty() }
         val all = if (seed.isNotBlank()) {
-            val found = Collector.discover(ssh(seed), options)
+            val seedShell = ssh(seed)
+            val found = Collector.discover(seedShell, options)
             if (found.isEmpty()) {
-                System.err.println("No nodes found with nodetool status on $seed.")
+                System.err.println("No nodes found with nodetool status on $seed: ${Collector.whyNoNodes(seedShell)}")
                 exitProcess(1)
             }
             println("Found ${found.size} nodes from $seed: ${found.joinToString(", ")}")
@@ -211,6 +225,18 @@ class Collector(
         /** The addresses of the nodes of the cluster, from nodetool status on one node. */
         fun discover(shell: NodeShell, options: CollectOptions): List<String> =
             NodeCollector(shell, options).nodetoolStatus()?.let { parseStatusAddresses(it) } ?: emptyList()
+
+        /** Why [discover] found no nodes: the node cannot be reached (with ssh's own message), or nodetool gave no nodes. */
+        fun whyNoNodes(shell: NodeShell): String {
+            val out = File.createTempFile("cassessor", ".probe")
+            try {
+                val probe = shell.run("true", out, 30)
+                if (!probe.ok) return "cannot run a command there: " + (probe.stderr.lines().lastOrNull { it.isNotBlank() }?.trim() ?: "exit ${probe.exitCode}")
+            } finally {
+                out.delete()
+            }
+            return "nodetool status listed no nodes (is Cassandra running there? --nodetool, --nodetool-args)"
+        }
 
         internal fun parseStatusAddresses(status: String): List<String> =
             status.lines().mapNotNull { Regex("^[UD][NLJM]\\s+(\\S+)").find(it.trim())?.groupValues?.get(1) }

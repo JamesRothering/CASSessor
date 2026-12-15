@@ -255,18 +255,8 @@ class Artifacts(
         // SSTable Statistics parsing
         val statsFilesTxt = FileHelpers.getFilesWithName(File(fp, "sstable-statistics").absolutePath, ".*-Statistics\\.txt")
         val statsFilesDB = FileHelpers.getFilesWithName(File(fp, "sstable-statistics").absolutePath, ".*-Statistics\\.db")
-        // if we have text files use them, otherwise send in the DB files to be converted
-        val ssTableStatistics = when {
-            statsFilesTxt.isNotEmpty() -> {
-                SSTableStatisticsParser.parse(statsFilesTxt)
-            }
-            statsFilesDB.isNotEmpty() -> {
-                SSTableStatisticsParser.parse(statsFilesDB)
-            }
-            else -> {
-                SSTableStatistics(emptyList())
-            }
-        }
+        // the text of an sstable (converted, or written by the collector) where there is one, its DB file otherwise
+        val ssTableStatistics = SSTableStatisticsParser.parse(preferTextStatistics(statsFilesTxt, statsFilesDB))
 
         // Solr Config Loading
         val solrConfig : MutableMap<String, SolrConfig> = mutableMapOf()
@@ -574,6 +564,14 @@ class Artifacts(
                 loadErrors.add(LoadError(hostname, "Unable to read OS information."))
                 "unknown"
             }
+        }
+    }
+
+    companion object {
+        /** Every sstable once: its `-Statistics.txt` when there is one, its `-Statistics.db` otherwise. */
+        internal fun preferTextStatistics(txt: List<File>, db: List<File>): List<File> {
+            val converted = txt.map { it.absolutePath.removeSuffix(".txt") }.toSet()
+            return txt + db.filter { it.absolutePath.removeSuffix(".db") !in converted }
         }
     }
 }

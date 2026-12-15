@@ -44,4 +44,20 @@ internal class SSTableStatisticsParserTest {
         assertThat(result.data.first().rowCount).isEqualTo(4)
         assertThat(result.data.first().keyspaceTableName).isEqualTo("keyspace1.table1")
     }
+
+    @Test
+    fun aRepairedSSTableOfCassandra4HasItsRowsAndIsIncrementallyRepaired() {
+        // `Repaired at: 1797320052638 (12/15/2026 07:34:12)`: the date after the number made it read as 0 rows, not repaired
+        val result = SSTableStatisticsParser.parse(listOf(File(this.javaClass.getResource("/fileLoaders/parsers/sstable-statistics/shop/orders-e3a400f0f85911f185ad9b7f0a961d86/nb-1-big-Statistics.txt").path)))
+        assertThat(result.data.single().keyspaceTableName).isEqualTo("shop.orders")
+        assertThat(result.data.single().rowCount).isEqualTo(300)
+        assertThat(result.data.single().incrementallyRepaired).isTrue()
+    }
+
+    @Test
+    fun firstNumberReadsTheNumberAfterTheName() {
+        assertThat(SSTableStatisticsParser.firstNumber(listOf("Repaired at: 0"), "Repaired at")).isEqualTo(0)
+        assertThat(SSTableStatisticsParser.firstNumber(listOf("x", "Repaired at: 1797320052638 (12/15/2026 07:34:12)"), "Repaired at")).isEqualTo(1797320052638)
+        assertThat(SSTableStatisticsParser.firstNumber(listOf("totalRows: 12"), "Repaired at")).isEqualTo(0)
+    }
 }
