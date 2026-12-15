@@ -16,9 +16,23 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 function usage() {
     cat << EOF
-This script runs an analysis on cluster artifacts: from "montecristo collect" (then use -e), or from the DataStax collector.
+Runs the analysis of a cluster and builds its report.
 
-usage: ./run [OPTIONS] <BUCKET_ISSUE_FOLDER> <ENCRYPTION_KEY_PATH>
+Collect from the nodes and analyse, in one go (no DataStax collector needed):
+  ./run.sh collect [OPTIONS] <ISSUE> <COLLECT_OPTIONS>
+  e.g. ./run.sh collect -s my-cluster --seed db1.example.com --sudo
+  The collection goes into \$DS_DISCOVERY_DIR/<ISSUE> (default ~/ds-discovery/<ISSUE>).
+  COLLECT_OPTIONS are those of "montecristo collect": see "Collecting from the nodes" in README.md,
+  or run montecristo/build/install/montecristo/bin/montecristo with no arguments.
+
+Analyse an earlier "montecristo collect" into \$DS_DISCOVERY_DIR/<ISSUE>:
+  ./run.sh [OPTIONS] <ISSUE>
+
+Analyse artifacts of the DataStax collector (downloaded from S3, or copied with -c):
+  ./run.sh [OPTIONS] <BUCKET_ISSUE_FOLDER> <ENCRYPTION_KEY_PATH>
+
+Collect output is found by its collection-summary.txt: download, decryption, extraction and the
+statistics conversion questions are then skipped, and the DSE jars are not needed.
 
 Options
  -l [FOLDER]      List artifacts available in the S3 bucket. A folder can be specified, any only contents within it listed.
@@ -27,6 +41,7 @@ Options
  -e               Skip artifacts download and extraction process.
  -m               Skip Montecristo execution.
  -r               Skip report generation.
+ -s               Do not start the Hugo server on the report.
  -k               Keep artifact files after they have been extracted. Has no effect when extraction process is skipped.
  -b               Force rebuild of SQL metrics DB.
  -h               Help and usage.
@@ -51,29 +66,30 @@ if [ ! -f "${SCRIPT_DIR}/montecristo/build/install/montecristo/bin/montecristo" 
     exit 1
 fi
 
-# Check if optional converters are built (warn but don't fail)
-if [ ! -f "${SCRIPT_DIR}/dse-stats-converter/build/install/dse-stats-converter/bin/dse-stats-converter" ]; then
-    echo ""
-    echo "WARNING: dse-stats-converter has not been built."
-    echo "DSE SSTable statistics conversion will not be available."
-    echo "To build it, run: ./build.sh -d /path/to/dse-tarball"
-    echo ""
-fi
-
-if [ ! -f "${SCRIPT_DIR}/old-c-stats-converter/build/install/old-c-stats-converter/bin/old-c-stats-converter" ]; then
-    echo ""
-    echo "WARNING: old-c-stats-converter has not been built."
-    echo "Old Cassandra 2.2 statistics conversion will not be available."
-    echo "To build it, run: ./build.sh"
-    echo ""
-fi
-
 #
 # Start main script execution
 #
 
+MONTECRISTO="${SCRIPT_DIR}/montecristo/build/install/montecristo/bin/montecristo"
+
+# Montecristo is built and tested on Java 11: run it there, not on the default java
+for java11 in "${JAVA11_HOME}" /usr/lib/jvm/java-11-openjdk-amd64 /usr/lib/jvm/java-11-openjdk \
+    /usr/lib/jvm/temurin-11-jdk-amd64 "${HOME}/.local/opt/jdk-11" \
+    /Library/Java/JavaVirtualMachines/corretto-11.jdk/Contents/Home; do
+    if [ -n "${java11}" ] && [ -x "${java11}/bin/java" ]; then
+        export JAVA_HOME="${java11}"
+        break
+    fi
+done
+
+collect_mode="false"
+if [ "$1" = "collect" ]; then
+    collect_mode="true"
+    shift
+fi
+
 echo ""
-source aws-env.sh
+source "${SCRIPT_DIR}/aws-env.sh"
 
 copy_from_local_dir=""
 skip_download_process="false"
@@ -140,7 +156,10 @@ while getopts "lc:x:dyemrskbhg" opt_flag; do
 done
 
 function check_ds_toolkit_reorg() {
-    set -x
+    # Output of "montecristo collect" is already laid out by node
+    if [ -f "${BASE}/collection-summary.txt" ]; then
+        return
+    fi
     SUBDIR="$(ls ${BASE}/extracted)"
     if [ -n "${SUBDIR}" ]; then
         NODES_SUBDIR="${BASE}/extracted/${SUBDIR}/nodes"
@@ -156,7 +175,7 @@ function check_ds_toolkit_reorg() {
         echo "Nodes dir content ($NODES_DIR):"
         if [ -d "${NODES_DIR}" ]; then
             # We're dealing with unconverted OpsCenter tarballs
-            ./reorg_opscenter.sh ${BASE}
+            "${SCRIPT_DIR}/reorg_opscenter.sh" "${BASE}"
             export DSE_ARTIFACTS="y"
         fi
     fi
@@ -204,7 +223,15 @@ dir_resolve() {
 }
 
 BUCKET_ISSUE_FOLDER=$1
-ENCRYPTION_KEY_PATH=$(dir_resolve $2)
+ENCRYPTION_KEY_PATH=""
+if [ "${collect_mode}" = "false" ] && [ -n "$2" ]; then
+    ENCRYPTION_KEY_PATH=$(dir_resolve "$2")
+fi
+
+# Resolve the execution profile now: Montecristo runs from its own directory
+if [ -f "${execution_profile_config}" ]; then
+    execution_profile_config=$(dir_resolve "${execution_profile_config}")
+fi
 
 # all the dirs
 export BASE="${DS_DISCOVERY_DIR}/${BUCKET_ISSUE_FOLDER}"
@@ -219,8 +246,45 @@ export NODES_DIR="${BASE}/extracted/nodes"
 export REPORTS_DIR="${BASE}/reports"
 export DSE_ARTIFACTS="n"
 
-mkdir -p "${METRICS_DIR}" "${GRAPHS_DIR}" "${ARTIFACTS_DIR}" "${REPORTS_DIR}" "${EXTRACTED_DIR}"
+mkdir -p "${METRICS_DIR}" "${GRAPHS_DIR}" "${REPORTS_DIR}" "${EXTRACTED_DIR}"
 echo "${BUCKET_ISSUE_FOLDER}" > "${BASE}/issue.txt"
+
+if [ "${collect_mode}" = "true" ]; then
+    shift
+    if [ "$#" -eq 0 ]; then
+        echo "Say which nodes to collect from, e.g. --seed <host>, --hosts <h1,h2> or --local."
+        echo "The options of collect are in README.md (Collecting from the nodes), and listed by running ${MONTECRISTO}"
+        exit 1
+    fi
+    $SCRIPT_DIR/build.sh -D -O || exit 1
+    echo "Collecting from the nodes into ${BASE}"
+    "${MONTECRISTO}" collect "${BASE}" "$@" || exit 1
+    echo
+fi
+
+collected="false"
+if [ -f "${BASE}/collection-summary.txt" ]; then
+    collected="true"
+    echo "Found the output of montecristo collect in ${BASE}: no download, extraction or conversion needed."
+    echo
+else
+    # Optional statistics converters, for DataStax collector artifacts (warn but don't fail)
+    if [ ! -f "${SCRIPT_DIR}/dse-stats-converter/build/install/dse-stats-converter/bin/dse-stats-converter" ]; then
+        echo ""
+        echo "WARNING: dse-stats-converter has not been built."
+        echo "DSE SSTable statistics conversion will not be available."
+        echo "To build it, run: ./build.sh -d /path/to/dse-tarball"
+        echo ""
+    fi
+
+    if [ ! -f "${SCRIPT_DIR}/old-c-stats-converter/build/install/old-c-stats-converter/bin/old-c-stats-converter" ]; then
+        echo ""
+        echo "WARNING: old-c-stats-converter has not been built."
+        echo "Old Cassandra 2.2 statistics conversion will not be available."
+        echo "To build it, run: ./build.sh"
+        echo ""
+    fi
+fi
 
 check_ds_toolkit_reorg
 
@@ -229,8 +293,9 @@ check_ds_toolkit_reorg
 # 2) download artifacts AND artifacts dir contains files
 #
 # Check what the user wants to do in either case.
-if [ "$DSE_ARTIFACTS" = "n" ];
+if [ "$DSE_ARTIFACTS" = "n" ] && [ "${collected}" = "false" ];
 then
+    mkdir -p "${ARTIFACTS_DIR}"
     number_artifacts=$(find "${ARTIFACTS_DIR}" -maxdepth 1 -name '*.tar.gz' -o -iname '*.enc' | wc -l)
     download_conflict=""
     user_message_statement=""
@@ -415,7 +480,7 @@ if [ "${skip_montecristo_execution}" = "true" ]; then
 Skipping Montecristo execution
 Use the following command to run Montecristo and generate a results database:
 
-    $ cd montecristo && ./bin/montecristo metrics $BASE
+    $ cd ${SCRIPT_DIR}/montecristo && ${MONTECRISTO} metrics $BASE
 
 EOF
     exit 0
@@ -452,11 +517,22 @@ then
   exit 1
 fi
 
-# Build the tools if necessary
-$SCRIPT_DIR/build.sh || exit 1
+# Build the tools if necessary. Collect output needs neither statistics converter.
+if [ "${collected}" = "true" ]; then
+    [ "${collect_mode}" = "true" ] || $SCRIPT_DIR/build.sh -D -O || exit 1
+    run_stats_conversion="false"
+    run_cstats_conversion="false"
+elif [ -d "${SCRIPT_DIR}/dse-stats-converter/.dse-libs" ]; then
+    $SCRIPT_DIR/build.sh || exit 1
+else
+    echo "No DSE jars (./build.sh -d <dse tarball>): building without dse-stats-converter."
+    $SCRIPT_DIR/build.sh -D || exit 1
+fi
 
 # Check if the DSE files exist to understand the DSE sstablemetadata files
-if ls ./dse-stats-converter/libs/dse*.jar 1> /dev/null 2>&1; then
+if [ "${collected}" = "true" ]; then
+  :
+elif ls "${SCRIPT_DIR}"/dse-stats-converter/libs/dse*.jar 1> /dev/null 2>&1; then
   echo
   echo "DSE : If this is a DSE artifact, the statistics files will need conversion. OSS can skip this."
   echo
@@ -471,7 +547,7 @@ if ls ./dse-stats-converter/libs/dse*.jar 1> /dev/null 2>&1; then
   done
   # Decrypt and extraction process
   if [ "${run_stats_conversion}" = "true" ]; then
-    pushd dse-stats-converter
+    pushd "${SCRIPT_DIR}/dse-stats-converter"
     ./runConverter.sh ${EXTRACTED_DIR}
     popd
   fi
@@ -479,9 +555,11 @@ else
   echo "DSE : If this is a DSE artifact, the statistics conversion jar files must be downloaded, see README point 6."
 fi
 
-echo
-echo "C* 2.2 : If this is a C* 2.2 artifact, the statistics files will need conversion. OSS C* 3.0+ can skip this."
-echo
+if [ "${collected}" = "false" ]; then
+  echo
+  echo "C* 2.2 : If this is a C* 2.2 artifact, the statistics files will need conversion. OSS C* 3.0+ can skip this."
+  echo
+fi
 while [ "${run_cstats_conversion}" = "" ]; do
     read -p " do you need to run the conversion process? [Y/n]?" yn
     case $yn in
@@ -493,7 +571,7 @@ while [ "${run_cstats_conversion}" = "" ]; do
 done
 # Decrypt and extraction process
 if [ "${run_cstats_conversion}" = "true" ]; then
-  pushd old-c-stats-converter
+  pushd "${SCRIPT_DIR}/old-c-stats-converter"
   ./runConverter.sh ${EXTRACTED_DIR}
   popd
 fi
@@ -512,9 +590,9 @@ fi
 
 if [ "${rebuild_metrics_db}" = "true" ]; then
   if [ "${skip_logs}" = "true" ]; then
-    ./build/install/montecristo/bin/montecristo metrics $BASE --overwrite --skiplogs || exit 1
+    (cd "${SCRIPT_DIR}/montecristo" && "${MONTECRISTO}" metrics "$BASE" --overwrite --skiplogs) || exit 1
   else
-    ./build/install/montecristo/bin/montecristo metrics $BASE --overwrite  || exit 1
+    (cd "${SCRIPT_DIR}/montecristo" && "${MONTECRISTO}" metrics "$BASE" --overwrite) || exit 1
   fi
 
 
@@ -525,11 +603,16 @@ else
 fi
 
 if [ "$skip_report_generation" = "false" ]; then
-    ./build/install/montecristo/bin/montecristo discovery -e $execution_profile_config $BASE
-    echo "Done generating report!"
-		if [ "$skip_hugo_server" = "false" ]; then
-      cd ${REPORTS_DIR}/montecristo && hugo server
-	  fi
+    (cd "${SCRIPT_DIR}/montecristo" && "${MONTECRISTO}" discovery -e "$execution_profile_config" "$BASE") || exit 1
+    echo "Done generating report! It is the Hugo site in ${REPORTS_DIR}/montecristo"
+    if [ "$skip_hugo_server" = "false" ]; then
+        if command -v hugo > /dev/null; then
+            cd "${REPORTS_DIR}/montecristo" && hugo server
+        else
+            echo "Hugo is not installed: install it, then view the report with"
+            echo "    cd ${REPORTS_DIR}/montecristo && hugo server"
+        fi
+    fi
 else
     echo "Skipping report generation process."
 fi

@@ -31,8 +31,12 @@
 >
 > **Collect from the nodes yourself** (no DataStax collector, no S3, nothing installed on the nodes), see [Collecting](#collecting-from-the-nodes):
 >
+>     ./run.sh collect my-cluster --seed node1.prod    # collects into ~/ds-discovery/my-cluster, then analyses
+>
+> or in two steps:
+>
 >     montecristo/build/install/montecristo/bin/montecristo collect ~/ds-discovery/my-cluster --seed node1.prod
->     ./run.sh -e my-cluster
+>     ./run.sh my-cluster
 >
 > Building and installing, including the optional DSE stats converter, is described in [BUILD.md](BUILD.md).
 > Issues for this fork: <https://github.com/JamesRothering/CASSessor/issues>.
@@ -108,8 +112,11 @@ Press Ctrl+C to stop
 ## Collecting from the nodes
 
 `montecristo collect <DIR>` gathers everything the analysis reads straight from the nodes, into `<DIR>/extracted/<hostname>/`
-and `<DIR>/schema.cql`; then `./run.sh -e <issue>` (with `<DIR>` = `~/ds-discovery/<issue>`) or `montecristo metrics <DIR>` and
-`montecristo discovery <DIR>` analyse it. Run it from a machine inside the firewall that can SSH to the nodes:
+and `<DIR>/schema.cql`; then `./run.sh <issue>` (with `<DIR>` = `~/ds-discovery/<issue>`) or `montecristo metrics <DIR>` and
+`montecristo discovery <DIR>` analyse it. `./run.sh collect <issue> <collect options>` does both: it collects into
+`~/ds-discovery/<issue>` (or `$DS_DISCOVERY_DIR/<issue>`) and analyses. `run.sh` recognises collect output by its
+`collection-summary.txt` and skips the download, decryption, extraction and statistics conversion steps of the
+DataStax collector's artifacts, so it needs neither the DSE jars nor any answers. Run it from a machine inside the firewall that can SSH to the nodes:
 
     montecristo collect ~/ds-discovery/prod-2026-12 --seed 10.0.0.11                 # finds the other nodes with nodetool status
     montecristo collect DIR --hosts node1,node2,node3 --ssh-user ops --ssh-option=-J --ssh-option=bastion
