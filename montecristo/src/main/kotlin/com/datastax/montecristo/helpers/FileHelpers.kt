@@ -37,7 +37,8 @@ object FileHelpers {
                 return fileWithExtention
             }
         }
-        return File("")
+        // Not File(""): from Java 24 on, the empty path is the current directory, so it would "exist".
+        return File(rootDirectory, fileNames.firstOrNull() ?: "")
     }
 
     fun getFilesWithName(artifactsDirectory: String, pattern: String): List<File> {

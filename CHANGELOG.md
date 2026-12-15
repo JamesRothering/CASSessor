@@ -5,6 +5,18 @@ This file lists what the CASSessor fork adds to [datastax-labs/Montecristo](http
 
 ## CASSessor (unreleased)
 
+### run.sh with montecristo collect
+
+- `./run.sh collect <issue> <collect options>` collects from the nodes and analyses in one command.
+- `./run.sh <issue>` on collect output (found by `collection-summary.txt`) skips download, decryption, extraction and the
+  DSE / C* 2.2 statistics conversion questions, and builds without the DSE jars. Before, `./run.sh -e` on collect
+  output stopped at the build, which required the DSE jars.
+- `run.sh` runs Montecristo on Java 11 whatever the default Java, works from any directory (it ran
+  `./build/install/montecristo/bin/montecristo` from the repository root, where there is none), no longer prints a
+  shell trace (`set -x`), and says how to view the report when Hugo is not installed. `-s` is in the usage.
+- The report no longer fails on Java 24 and later: a file that was not found was given as `File("")`, which from
+  Java 24 on is the current directory and "exists".
+
 ### Adopted from upstream pull requests (commit authorship preserved)
 
 - [#19](https://github.com/datastax-labs/Montecristo/pull/19): Java 11 and the dependency security fixes. The build and the tests need JDK 11.

@@ -58,6 +58,17 @@ mismatches; schema versions in agreement; row counts of 900 per table (300 rows 
 the incremental repair of `shop.orders` detected; on DSE, the Solr checks of the search index, its row counts and its version.
 No partition key value (`customer-…`) is in any collected SSTable statistics file.
 
+`run.sh` was tested by hand on the same Cassandra 4.1.12 cluster (branch `unit9-run-collect`), with the default Java at 25,
+from a directory outside the repository, with no input on stdin (so any question would have failed the run):
+
+| Command | Result |
+|---|---|
+| `./run.sh collect -s live --seed 172.28.0.11 --ssh-user ops --sudo --ssh-option=-i --ssh-option=…` | collected 3 nodes, report built, exit 0 |
+| `./run.sh -s c41` on an earlier collection | report built, no questions, no DSE jars needed, exit 0 |
+| `./run.sh collect x` (no nodes given) | says to give `--seed`, `--hosts` or `--local` |
+| `./run.sh collect y --seed 172.28.0.99` (no such host) | prints the SSH error, exit 1 |
+| `./run.sh live` without Hugo installed | report built, prints how to serve it |
+
 ### Collection steps that fail in a container, and why that is expected
 
 These fail on every node in every run. They are recorded in each node's `collection.log`, the rest of the collection goes on,
