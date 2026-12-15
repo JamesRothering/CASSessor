@@ -136,8 +136,18 @@ How it works:
   `--cql-port` to override the port. The report reads this schema the same as cqlsh's. As a last resort, put the output of
   `DESCRIBE SCHEMA` in `<DIR>/schema.cql` yourself.
 - **Logs:** the newest `system.log` files up to `--max-log-mb` (512 by default) per node, decompressed. `--skip-logs` to leave them.
+- **SSTable statistics** (row counts, incremental repair) are read on the node by its own `sstablemetadata`, which reads the node's own
+  format, so DSE 6 (`bti`) and Cassandra 5.0 sstables need no conversion and **no DSE jars** (dse-stats-converter is not needed after
+  `collect`). One JVM start per 500 sstables. Partition keys and clustering values in its output are masked. When the node has no
+  `sstablemetadata` (`--sstablemetadata` to give it), the `Statistics.db` files are copied instead, as the DataStax collector did.
+  `--skip-sstable-statistics` to leave them.
+- **DSE:** `dse.yaml` (package or tarball layout), and the `solrconfig.xml` of every DSE Search core with `dsetool get_core_config`
+  (`--dsetool`, `--dsetool-args "-l user -p password"`). On a Search node one Tomcat JMX bean stops `sjk mxdump` half way; the
+  domains the analysis reads are then dumped one by one.
 - **Secrets are masked** (`****`) before anything is written: passwords in the yaml files, `-pw` and `-D...password=` in command lines,
   and password, secret and token variables in the environment.
+- Tested end to end over SSH against 3-node Cassandra 4.1 and 5.0 clusters and a DSE 6.8 Search node in Docker:
+  see [test/collect-e2e/README.md](test/collect-e2e/README.md), which also lists what is not covered yet.
 - Every node folder has a `collection.log` of what was collected and what failed; `<DIR>/collection-summary.txt` sums up the nodes.
   A failed step only costs its section of the report.
 

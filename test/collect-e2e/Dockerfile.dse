@@ -1,0 +1,11 @@
+# A DSE node that can be reached over SSH: user "ops" with a key and passwordless sudo. DSE itself runs as "dse", as in the image.
+ARG BASE=datastax/dse-server:6.8.66
+FROM ${BASE}
+USER root
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-server sudo \
+ && rm -rf /var/lib/apt/lists/* && mkdir -p /run/sshd \
+ && useradd -m -s /bin/bash ops && echo 'ops ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/ops
+COPY id_ed25519.pub /home/ops/.ssh/authorized_keys
+RUN chown -R ops:ops /home/ops/.ssh && chmod 700 /home/ops/.ssh && chmod 600 /home/ops/.ssh/authorized_keys
+ENTRYPOINT ["sh", "-c", "/usr/sbin/sshd && exec runuser -u dse -- /entrypoint.sh dse cassandra -f \"$@\"", "--"]
+CMD []

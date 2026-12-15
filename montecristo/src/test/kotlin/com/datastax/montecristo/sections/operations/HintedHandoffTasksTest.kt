@@ -172,4 +172,25 @@ internal class HintedHandoffTasksTest {
         Assertions.assertThat(recs[0].priority).isEqualTo(RecommendationPriority.IMMEDIATE)
         Assertions.assertThat(recs[0].shortForm).isEqualTo("The highest average hints per hours for a node is 41.67. A value this high indicates that the cluster is facing stability issues and should be investigated further.")
     }
+
+    @Test
+    fun getDocumentWithoutAHintsPoolOrLogHintsDoesNotFail() {
+        // DSE 6.8: tpstats has no HintsDispatcher / HintedHandoff pool, only HINT in the dropped messages
+        val tpStatsModel = mockk<TpStats>(relaxed = true)
+        every { tpStatsModel.data } returns listOf(
+            "Pools                 Active        Pending   Backpressure   Delayed      Shared      Stolen      Completed   Blocked  All time blocked",
+            "CompactionExecutor         0              0            N/A       N/A         N/A         N/A            244         0                 0",
+            "HINT                          0               N/A               N/A               N/A               N/A")
+        val node = ObjectCreators.createNode(nodeName = "dse1", tpStats = tpStatsModel)
+        val cluster = mockk<Cluster>(relaxed = true)
+        every { cluster.nodes } returns listOf(node)
+        every { cluster.getLogDurationsInHours(ExecutionProfile.default().limits.numberOfLogDays) } returns mapOf("dse1" to 12.0)
+        val searcher = mockk<Searcher>(relaxed = true)
+        every { searcher.search("+Finished +hinted +handoff +to +endpoint", limit = 1000000) } returns emptyList()
+
+        val recs: MutableList<Recommendation> = mutableListOf()
+        val template = HintedHandoffTasks().getDocument(cluster, searcher, recs, ExecutionProfile.default())
+        Assertions.assertThat(template).contains("There were no hints dispatched within the log files.")
+        Assertions.assertThat(recs).isEmpty()
+    }
 }

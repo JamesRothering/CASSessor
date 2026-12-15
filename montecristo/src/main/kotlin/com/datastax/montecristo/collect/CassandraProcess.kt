@@ -32,6 +32,9 @@ data class CassandraProcess(val pid: Int, val user: String, val java: String, va
 
     private fun normalise(path: String) = if (path.startsWith("/")) Paths.get(path).normalize().toString() else path
 
+    /** The JDK (or JRE) that runs the node, for JAVA_HOME: `/opt/java/openjdk` for `/opt/java/openjdk/bin/java`; null when unknown. */
+    val javaHome: String? get() = absolute(java).takeIf { it.startsWith("/") && it.endsWith("/bin/java") }?.removeSuffix("/bin/java")
+
     /** The `-Dname=value` system properties of the JVM. */
     val systemProperties: Map<String, String> by lazy {
         args.filter { it.startsWith("-D") && it.contains("=") }
@@ -47,12 +50,27 @@ data class CassandraProcess(val pid: Int, val user: String, val java: String, va
 
     val isDse get() = args.any { it.contains("com.datastax.bdp.DseModule") || it.contains("com.datastax.bdp.server") }
 
-    /** The installation directory, from `cassandra.home` or from the location of the Cassandra jars. */
+    /** The DSE installation directory (`/opt/dse`, `/usr/share/dse`), from the location of the DSE jars; null for Apache Cassandra. */
+    val dseHome: String? by lazy {
+        systemProperties["dse.home"]
+            ?: classPath.firstOrNull { Regex(".*/lib/dse-core-[^/]*\\.jar").matches(it) }?.substringBefore("/lib/")
+    }
+
+    /**
+     * The installation directory, from `cassandra.home` or from the location of the Cassandra jars. For DSE, whose
+     * Cassandra jar is `resources/cassandra/lib/dse-db-all-*.jar`, the DSE installation directory.
+     */
     val home: String? by lazy {
         systemProperties["cassandra.home"]
             ?: classPath.firstOrNull { Regex(".*/lib/(apache-)?cassandra-[^/]*\\.jar").matches(it) }?.substringBefore("/lib/")
             ?: classPath.firstOrNull { it.endsWith("/build/classes/main") }?.substringBefore("/build/")
+            ?: dseHome
     }
+
+    /** Directories that may hold dse.yaml, most likely first: a tarball keeps it in `resources/dse/conf`, a package in `/etc/dse`. */
+    fun dseConfigDirectoryCandidates(): List<String> =
+        classPath.filter { !it.endsWith(".jar") && !it.endsWith("*") } +
+            listOfNotNull(dseHome?.let { "$it/resources/dse/conf" }) + listOf("/etc/dse")
 
     /** Directories that may hold cassandra.yaml, most likely first. */
     fun configDirectoryCandidates(): List<String> {
@@ -73,16 +91,35 @@ data class CassandraProcess(val pid: Int, val user: String, val java: String, va
     /** The directory that holds data, commitlog, hints and saved_caches unless cassandra.yaml says otherwise. */
     fun storageDirectory(): String = systemProperties["cassandra.storagedir"] ?: home?.let { "$it/data" } ?: "/var/lib/cassandra"
 
+    /**
+     * Directories that may hold data, commitlog, hints and saved_caches, most likely first. DSE sets `cassandra.storagedir`
+     * to a directory that need not exist (`/opt/dse/data` in its image) and keeps its data in `/var/lib/cassandra`.
+     */
+    fun storageDirectoryCandidates(): List<String> = listOf(storageDirectory(), "/var/lib/cassandra").distinct()
+
     /** Where nodetool may be, most likely first, after any on the PATH. */
     fun nodetoolCandidates(): List<String> =
         listOfNotNull(home?.let { "$it/bin/nodetool" }, home?.let { "$it/resources/cassandra/bin/nodetool" }) +
             listOf("/usr/bin/nodetool", "/usr/share/dse/bin/nodetool", "/usr/share/cassandra/bin/nodetool")
+
+    /** Where the sstablemetadata tool may be, after any on the PATH: tarball, DSE tarball, packages and the Docker images. */
+    fun sstablemetadataCandidates(): List<String> =
+        listOfNotNull(home?.let { "$it/tools/bin/sstablemetadata" }, home?.let { "$it/resources/cassandra/tools/bin/sstablemetadata" }) +
+            listOf("/usr/bin/sstablemetadata", "/usr/share/cassandra/tools/bin/sstablemetadata", "/opt/cassandra/tools/bin/sstablemetadata",
+                "/usr/share/dse/resources/cassandra/tools/bin/sstablemetadata", "/opt/dse/resources/cassandra/tools/bin/sstablemetadata")
+
+    /** Where dsetool may be, after any on the PATH. */
+    fun dsetoolCandidates(): List<String> =
+        listOfNotNull(dseHome?.let { "$it/bin/dsetool" }) + listOf("/usr/bin/dsetool", "/usr/share/dse/bin/dsetool", "/opt/dse/bin/dsetool")
 
     fun cqlshCandidates(): List<String> =
         listOfNotNull(home?.let { "$it/bin/cqlsh" }, home?.let { "$it/resources/cassandra/bin/cqlsh" }) +
             listOf("/usr/bin/cqlsh", "/usr/share/dse/bin/cqlsh")
 
     companion object {
+        /** No process: the locations of a default installation. */
+        val NONE = CassandraProcess(0, "", "java", emptyList())
+
         private val pathProperties = setOf("cassandra.home", "cassandra.logdir", "cassandra.storagedir")
 
         private val markers = listOf("org.apache.cassandra.service.CassandraDaemon", "com.datastax.bdp.DseModule", "com.datastax.bdp.server.DseDaemon")

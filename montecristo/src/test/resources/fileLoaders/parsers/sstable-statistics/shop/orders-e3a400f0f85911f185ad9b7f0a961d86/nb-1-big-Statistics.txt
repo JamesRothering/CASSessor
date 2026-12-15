@@ -1,0 +1,64 @@
+SSTable: /var/lib/cassandra/data/shop/orders-e3a400f0f85911f185ad9b7f0a961d86/nb-1-big
+Partitioner: org.apache.cassandra.dht.Murmur3Partitioner
+Bloom Filter FP chance: 0.01
+Minimum timestamp: 1797320040701089 (12/15/2026 07:34:00)
+Maximum timestamp: 1797320043514867 (12/15/2026 07:34:03)
+SSTable min local deletion time: 2147483647 (no tombstones)
+SSTable max local deletion time: 2147483647 (no tombstones)
+Compressor: org.apache.cassandra.io.compress.LZ4Compressor
+Compression ratio: 0.4336788660884282
+TTL min: 0
+TTL max: 0
+First token: -9157060164899361011 (****)
+Last token: 9162265122815852158 (****)
+minClusteringValues: ****
+maxClusteringValues: ****
+Estimated droppable tombstones: 0.0
+SSTable Level: 0
+Repaired at: 1797320052638 (12/15/2026 07:34:12)
+Originating host id: d316d455-1d03-45fe-9454-301a330db2a2
+Pending repair: --
+Replay positions covered: {CommitLogPosition(segmentId=1797319829507, position=57135)=CommitLogPosition(segmentId=1797319829507, position=115518)}
+totalColumnsSet: 300
+totalRows: 300
+Estimated tombstone drop times: 
+   Drop Time | Count  (%)  Histogram 
+   Percentiles
+   50th      0 
+   75th      0 
+   95th      0 
+   98th      0 
+   99th      0 
+   Min       0 
+   Max       0 
+Partition Size: 
+   Size (bytes) | Count  (%)  Histogram 
+   50 (50 B)    |   300 (100) OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO
+   Percentiles
+   50th      50 (50 B)
+   75th      50 (50 B)
+   95th      50 (50 B)
+   98th      50 (50 B)
+   99th      50 (50 B)
+   Min       43 (43 B)
+   Max       50 (50 B)
+Column Count: 
+   Columns | Count  (%)  Histogram 
+   1       |   300 (100) OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO
+   Percentiles
+   50th      1
+   75th      1
+   95th      1
+   98th      1
+   99th      1
+   Min       0
+   Max       1
+Estimated cardinality: 300
+EncodingStats minTTL: 0
+EncodingStats minLocalDeletionTime: 1442880000 (09/22/2015 00:00:00)
+EncodingStats minTimestamp: 1797320040701089 (12/15/2026 07:34:00)
+KeyType: org.apache.cassandra.db.marshal.Int32Type
+ClusteringTypes: [org.apache.cassandra.db.marshal.TimeUUIDType]
+StaticColumns: 
+RegularColumns: total:org.apache.cassandra.db.marshal.Int32Type
+IsTransient: false

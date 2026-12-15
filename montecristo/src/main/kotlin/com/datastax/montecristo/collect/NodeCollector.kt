@@ -33,6 +33,12 @@ data class CollectOptions(
     val cqlshArgs: String = "",
     val maxLogMegabytes: Long = 512,
     val skipLogs: Boolean = false,
+    /** The node's sstablemetadata, when it is not found on the PATH or in the installation. */
+    val sstablemetadata: String? = null,
+    val skipSSTableStatistics: Boolean = false,
+    /** DSE: dsetool, and extra arguments for it, for example `-l user -p password` (dsetool's own options, not nodetool's). */
+    val dsetool: String? = null,
+    val dsetoolArgs: String = "",
     val commandTimeoutSeconds: Long = 120,
     val longCommandTimeoutSeconds: Long = 900
 )
@@ -82,6 +88,8 @@ class NodeCollector(private val shell: NodeShell, private val options: CollectOp
             collectOs()
             collectStorage()
             if (!options.skipLogs) collectLogs()
+            if (!options.skipSSTableStatistics) collectSSTableStatistics()
+            collectSearchCores()
             collectCloud()
         } catch (e: Exception) {
             record("(collector)", false, "stopped: ${e.message}")
@@ -174,19 +182,31 @@ class NodeCollector(private val shell: NodeShell, private val options: CollectOp
             val jvmOptions = shell.capture("cd ${shellQuote(dir)} && ls -1 jvm*.options")?.lines()?.filter { it.isNotBlank() } ?: emptyList()
             jvmOptions.forEach { copy("conf/$it", "$dir/$it", Redactor::commandLines) }
         }
-        // DSE keeps dse.yaml beside the cassandra directory
-        val dseDir = firstDirectoryWith("dse.yaml", listOfNotNull(dir, dir?.let { "$it/.." }, "/etc/dse"))
+        // a DSE package keeps dse.yaml beside the cassandra directory (/etc/dse), a tarball in resources/dse/conf
+        val dseDir = firstDirectoryWith("dse.yaml", listOfNotNull(dir, dir?.let { "$it/.." }) + (p?.dseConfigDirectoryCandidates() ?: listOf("/etc/dse")))
         if (dseDir != null) copy("conf/dse.yaml", "$dseDir/dse.yaml", Redactor::yaml)
     }
 
+    /**
+     * Sets JAVA_HOME, when the session has none, to the Java that runs the node: a non-interactive SSH session does not have the
+     * environment that the service was started with, and nodetool, sstablemetadata and dsetool stop with "Unable to find java
+     * executable" when java is not on its PATH (a JDK under /opt, JAVA_HOME set only in the service's unit or the image).
+     */
+    internal fun javaEnvironment(): String =
+        process?.javaHome?.let { "[ -n \"\$JAVA_HOME\" ] || JAVA_HOME=${shellQuote(it)}; export JAVA_HOME; " } ?: ""
+
+    /** One nodetool call, without the [javaEnvironment], which a script sets once at its start (see [nodetoolScript]). */
     private fun nodetoolCommand(command: String) =
         listOf(shellQuote(nodetool!!), options.nodetoolArgs.trim(), command).filter { it.isNotEmpty() }.joinToString(" ")
+
+    /** A script of nodetool calls, with JAVA_HOME set once ahead of all of them, so that `a || b` keeps its meaning. */
+    internal fun nodetoolScript(script: String) = javaEnvironment() + script
 
     /** nodetool status on this node, for finding the other nodes, without collecting anything. */
     fun nodetoolStatus(): String? {
         collectProcessOnly()
         resolveNodetool()
-        return nodetool?.let { shell.capture(nodetoolCommand("status"), options.commandTimeoutSeconds) }
+        return nodetool?.let { shell.capture(nodetoolScript(nodetoolCommand("status")), options.commandTimeoutSeconds) }
     }
 
     private fun resolveNodetool() {
@@ -206,28 +226,46 @@ class NodeCollector(private val shell: NodeShell, private val options: CollectOp
             return
         }
         listOf("status", "ring", "tpstats", "info", "describecluster", "gossipinfo", "version").forEach {
-            step("nodetool/$it", nodetoolCommand(it), redact = Redactor::commandLines)
+            step("nodetool/$it", nodetoolScript(nodetoolCommand(it)), redact = Redactor::commandLines)
         }
         // tablestats from 3.0, cfstats before; the analysis reads the file as cfstats
-        step("nodetool/cfstats", "${nodetoolCommand("tablestats")} || ${nodetoolCommand("cfstats")}", options.longCommandTimeoutSeconds)
+        step("nodetool/cfstats", nodetoolScript("${nodetoolCommand("tablestats")} || ${nodetoolCommand("cfstats")}"), options.longCommandTimeoutSeconds)
         collectJmxDump()
     }
 
     /**
      * Every JMX bean as JSON, with `nodetool sjk mxdump` (Cassandra 4.0+). It reaches JMX the way nodetool does, so it needs
      * no JMX port open to the network. When it is not available the analysis falls back to the table statistics.
+     *
+     * One bean that cannot be sent over JMX stops the whole dump half way (DSE Search: the `WebappLoader` of its Tomcat), so when
+     * the dump is not complete JSON the domains that the analysis reads are dumped one by one and put together.
      */
     private fun collectJmxDump() {
-        if (!step("jmx_dump.json", nodetoolCommand("sjk mxdump"), options.longCommandTimeoutSeconds)) return
         val file = File(nodeDir, "jmx_dump.json")
-        val text = file.readText()
-        val start = text.indexOf("{")
-        if (start < 0 || !text.contains("\"beans\"")) {
-            file.delete()
-            record("jmx_dump.json", false, "sjk mxdump gave no JSON beans, the table statistics will be used")
-        } else if (start > 0) {
-            file.writeText(text.substring(start))
+        val result = shell.run(nodetoolScript(nodetoolCommand("sjk mxdump")), file, options.longCommandTimeoutSeconds)
+        val beans = JmxDump.beans(file)
+        if (beans != null) {
+            file.writeText(JmxDump.document(listOf(beans)))
+            record("jmx_dump.json", true, if (result.ok) "" else "exit ${result.exitCode}, the JSON is complete")
+            return
         }
+        val why = result.stderr.lines().firstOrNull { it.isNotBlank() }?.trim() ?: "no JSON beans"
+        val parts = mutableListOf<String>()
+        val missing = mutableListOf<String>()
+        val part = File(nodeDir, "jmx_dump.part")
+        for (domain in JmxDump.analysedDomains) {
+            shell.run(nodetoolScript(nodetoolCommand("sjk mxdump -q ${shellQuote(domain)}")), part, options.longCommandTimeoutSeconds)
+            JmxDump.beans(part)?.let { parts.add(it) } ?: missing.add(domain)
+        }
+        part.delete()
+        if (parts.isEmpty()) {
+            file.delete()
+            record("jmx_dump.json", false, "sjk mxdump: $why; the table statistics will be used")
+            return
+        }
+        file.writeText(JmxDump.document(parts))
+        record("jmx_dump.json", true, "the full dump failed ($why), dumped ${JmxDump.analysedDomains.size - missing.size} domains one by one" +
+            if (missing.isEmpty()) "" else ", missing ${missing.joinToString(", ")}")
     }
 
     private fun collectOs() {
@@ -256,23 +294,37 @@ class NodeCollector(private val shell: NodeShell, private val options: CollectOp
         }
     }
 
+    /** The storage directory that exists on the node (the first candidate with a `data` directory), the first candidate otherwise. */
+    private val storageDirectory: String by lazy {
+        val candidates = process?.storageDirectoryCandidates() ?: listOf("/var/lib/cassandra")
+        firstDirectoryWith("data", candidates) ?: candidates.first()
+    }
+
     @Suppress("UNCHECKED_CAST")
-    private fun dataDirectories(): List<String> {
+    internal fun dataDirectories(): List<String> {
         val fromYaml = (cassandraYaml["data_file_directories"] as? List<Any?>)?.mapNotNull { it?.toString() }
-        return fromYaml?.ifEmpty { null } ?: listOf("${process?.storageDirectory() ?: "/var/lib/cassandra"}/data")
+        return fromYaml?.ifEmpty { null } ?: listOf("$storageDirectory/data")
     }
 
     private fun commitlogDirectory(): String =
-        cassandraYaml["commitlog_directory"]?.toString() ?: "${process?.storageDirectory() ?: "/var/lib/cassandra"}/commitlog"
+        cassandraYaml["commitlog_directory"]?.toString() ?: "$storageDirectory/commitlog"
 
-    /** The kernel name of the block device that holds [path] (for example `dm-0` or `nvme0n1p1`), or null. */
+    /**
+     * The kernel name of the block device that holds [path] (for example `dm-0` or `nvme0n1p1`), or null. From the device file
+     * that df names, or, when that file is not there (a container has no /dev/mapper), from the mount's major:minor in /sys/dev/block.
+     */
     private fun deviceOf(path: String): String? =
-        shell.capture("d=\$(df -P ${shellQuote(path)} | awk 'NR==2{print \$1}') && basename \"\$(readlink -f \"\$d\")\"")
+        shell.capture("set -- \$(df -P ${shellQuote(path)} | awk 'NR==2{print \$1, \$6}'); " +
+            "r=\$(readlink -f \"\$1\" 2>/dev/null); if [ -n \"\$r\" ] && [ -e \"\$r\" ]; then basename \"\$r\"; exit 0; fi; " +
+            "mm=\$(mountpoint -d \"\$2\" 2>/dev/null) && [ -e \"/sys/dev/block/\$mm\" ] && basename \"\$(readlink -f /sys/dev/block/\$mm)\"")
             ?.trim()?.ifBlank { null }
 
     private fun collectStorage() {
         // df with each device resolved to its kernel name, which is how the analysis matches it with lsblk and /sys/block
-        step("storage/df-size", "df -P | while read -r fs rest; do case \"\$fs\" in /dev/*) fs=\$(readlink -f \"\$fs\");; esac; echo \"\$fs \$rest\"; done", keepPartial = true)
+        step("storage/df-size", "df -P | while read -r fs blocks used avail capacity mount; do case \"\$fs\" in /dev/*) " +
+            "r=\$(readlink -f \"\$fs\" 2>/dev/null); if [ -n \"\$r\" ] && [ -e \"\$r\" ]; then fs=\$r; " +
+            "else mm=\$(mountpoint -d \"\$mount\" 2>/dev/null) && [ -e \"/sys/dev/block/\$mm\" ] && fs=/dev/\$(basename \"\$(readlink -f /sys/dev/block/\$mm)\"); fi;; esac; " +
+            "echo \"\$fs \$blocks \$used \$avail \$capacity \$mount\"; done", keepPartial = true)
         step("os/lsblk_custom.txt", "lsblk -l -n -o KNAME,TYPE,FSTYPE,MOUNTPOINT,ROTA")
 
         val dataDevices = dataDirectories().mapNotNull { deviceOf(it) }.distinct()
@@ -290,7 +342,10 @@ class NodeCollector(private val shell: NodeShell, private val options: CollectOp
             // a partition has no queue of its own, it uses its disk's
             val queue = "q=/sys/class/block/$device/queue; [ -d \$q ] || q=/sys/class/block/$device/../queue"
             step("storage/read_ahead_kb-$device.txt", "$queue; cat \$q/read_ahead_kb")
-            step("storage/scheduler-$device.txt", "$queue; cat \$q/scheduler")
+            // a device-mapper device (LVM, dm-crypt) has no scheduler: the disk under it (its first slave) schedules its I/O
+            val underlying = "if [ ! -f \$q/scheduler ]; then s=\$(ls /sys/class/block/$device/slaves 2>/dev/null | head -1); " +
+                "if [ -n \"\$s\" ]; then q=/sys/class/block/\$s/queue; [ -d \$q ] || q=/sys/class/block/\$s/../queue; fi; fi"
+            step("storage/scheduler-$device.txt", "$queue; $underlying; cat \$q/scheduler")
         }
     }
 
@@ -348,6 +403,97 @@ class NodeCollector(private val shell: NodeShell, private val options: CollectOp
             file.delete()
         } catch (e: Exception) {
             record("logs/${file.name}", false, "cannot decompress: ${e.message}")
+        }
+    }
+
+    /** The first executable of [candidates], after [explicit] and the PATH, or null. */
+    private fun findTool(explicit: String?, name: String, candidates: List<String>): String? =
+        explicit
+            ?: shell.capture("command -v $name")?.trim()?.ifBlank { null }
+            ?: candidates.ifEmpty { null }?.let { list ->
+                shell.capture("for n in ${list.distinct().joinToString(" ") { shellQuote(it) }}; do if [ -x \"\$n\" ]; then echo \"\$n\"; exit 0; fi; done; exit 1")?.trim()?.ifBlank { null }
+            }
+
+    /** `find` of the Statistics.db files of the live sstables: `<data dir>/<keyspace>/<table>-<id>/`, not snapshots, backups or index tables. */
+    private fun statisticsFind(): String =
+        dataDirectories().joinToString(" ") { shellQuote(it) }.let { dirs ->
+            "find $dirs -mindepth 3 -maxdepth 3 -name '*-Statistics.db' -type f 2>/dev/null"
+        }
+
+    /**
+     * SSTable statistics (row counts, incremental repair) for `sstable-statistics/<keyspace>/<table dir>/`, read on the node by its
+     * own sstablemetadata: it reads its own format, which the analysis cannot always (DSE 6 `bti` files, Cassandra 5.0), so no
+     * DSE jars are needed here. Partition keys and clustering values are masked. One JVM start per 500 sstables.
+     * When the node has no sstablemetadata, the Statistics.db files themselves are copied, as the DataStax collector did: the
+     * analysis reads those of Apache Cassandra 3.0 to 4.x; DSE ones need dse-stats-converter.
+     */
+    internal fun collectSSTableStatistics() {
+        val folder = File(nodeDir, "sstable-statistics")
+        val tool = findTool(options.sstablemetadata, "sstablemetadata", (process ?: CassandraProcess.NONE).sstablemetadataCandidates())
+        if (tool == null) {
+            copyStatisticsFiles(folder, "sstablemetadata not found (give --sstablemetadata)")
+            return
+        }
+        val raw = File(folder, "sstablemetadata.out")
+        val script = "${javaEnvironment()}${statisticsFind()} -print0 | xargs -0 -r -n 500 ${shellQuote(tool)}"
+        var result = shell.run(script, raw, options.longCommandTimeoutSeconds)
+        // data directories are often readable only by the Cassandra user
+        if (!SSTableMetadataOutput.hasSections(raw) && shell.sudoAllowed) result = shell.run(script, raw, options.longCommandTimeoutSeconds, sudo = true)
+        val written = SSTableMetadataOutput.split(raw.takeIf { it.isFile }?.readText() ?: "", folder)
+        raw.delete()
+        when {
+            written > 0 -> record("sstable-statistics/", true, "$written sstables" + if (result.ok) "" else ", partial: exit ${result.exitCode}")
+            result.ok -> record("sstable-statistics/", true, "no sstables")
+            else -> copyStatisticsFiles(folder, "sstablemetadata failed: ${result.stderr.lines().lastOrNull { it.isNotBlank() } ?: "exit ${result.exitCode}"}")
+        }
+    }
+
+    /** The Statistics.db files, in one tar stream, into [folder]/<keyspace>/<table dir>/. */
+    private fun copyStatisticsFiles(folder: File, why: String) {
+        val tar = File(folder, "statistics.tar")
+        // strip the data directory so that the archive holds <keyspace>/<table dir>/<file>
+        val script = "for d in ${dataDirectories().joinToString(" ") { shellQuote(it) }}; do [ -d \"\$d\" ] && (cd \"\$d\" && find . -mindepth 3 -maxdepth 3 -name '*-Statistics.db' -type f -print0 | tar --null -T - -cf - ); done"
+        var result = shell.run(script, tar, options.longCommandTimeoutSeconds)
+        if ((!result.ok || tar.length() == 0L) && shell.sudoAllowed) result = shell.run(script, tar, options.longCommandTimeoutSeconds, sudo = true)
+        // several data directories give several archives one after the other; -i reads past the end-of-archive blocks
+        val extracted = tar.length() > 0 && runProcess(listOf("tar", "-xif", tar.absolutePath, "-C", folder.absolutePath), File(folder, ".tar.out"), options.commandTimeoutSeconds).ok
+        tar.delete()
+        File(folder, ".tar.out").delete()
+        val count = folder.walkTopDown().count { it.name.endsWith("-Statistics.db") }
+        if (extracted && count > 0) record("sstable-statistics/", true, "$why; copied $count Statistics.db files (DSE: read with dse-stats-converter)")
+        else record("sstable-statistics/", false, "$why; the Statistics.db files could not be copied either")
+    }
+
+    /**
+     * DSE Search: the solrconfig.xml of each search core, `solr/<keyspace.table>/solrconfig.xml`, with dsetool. The cores are the
+     * directories of `solr.data` in the data directories (or `solr_data_dir` of dse.yaml), so cqlsh is not needed to find them.
+     */
+    private fun collectSearchCores() {
+        val dseYaml = File(nodeDir, "conf/dse.yaml")
+        if (process?.isDse != true && !dseYaml.isFile) return
+        val solrDataDir = if (dseYaml.isFile) Regex("(?m)^solr_data_dir:\\s*(\\S+)").find(dseYaml.readText())?.groupValues?.get(1) else null
+        val solrDirs = listOfNotNull(solrDataDir) + dataDirectories().map { "$it/solr.data" } + "$storageDirectory/data/solr.data"
+        val listScript = "for d in ${solrDirs.distinct().joinToString(" ") { shellQuote(it) }}; do [ -d \"\$d\" ] && ls -1 \"\$d\"; done; true"
+        val cores = (shell.capture(listScript) ?: "").lines().map { it.trim() }.filter { Regex("[^./\\s]+\\.[^./\\s]+").matches(it) }.distinct()
+        if (cores.isEmpty()) return
+        val dsetool = findTool(options.dsetool, "dsetool", (process ?: CassandraProcess.NONE).dsetoolCandidates())
+        if (dsetool == null) {
+            record("solr/*", false, "${cores.size} search cores but dsetool not found, give --dsetool")
+            return
+        }
+        cores.forEach { core ->
+            val path = "solr/$core/solrconfig.xml"
+            val command = javaEnvironment() + listOf(shellQuote(dsetool), options.dsetoolArgs.trim(), "get_core_config", shellQuote(core)).filter { it.isNotEmpty() }.joinToString(" ")
+            if (step(path, command, redact = Redactor::commandLines)) {
+                val file = File(nodeDir, path)
+                val text = file.readText()
+                val start = text.indexOf("<?xml").takeIf { it >= 0 } ?: text.indexOf("<config")
+                if (start < 0) {
+                    file.delete()
+                    steps.removeAt(steps.size - 1)
+                    record(path, false, "dsetool gave no solrconfig: ${text.lines().firstOrNull { it.isNotBlank() } ?: ""}")
+                } else if (start > 0) file.writeText(text.substring(start))
+            }
         }
     }
 

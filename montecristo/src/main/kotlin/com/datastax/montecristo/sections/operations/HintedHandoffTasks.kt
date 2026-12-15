@@ -82,7 +82,8 @@ class HintedHandoffTasks : DocumentSection {
             // this scenario is incredibly unlikely, but included just in case.
             recs.immediate(RecommendationType.OPERATIONS,"There are over $hitLogMessageLimit separate hint dispatch messages within the logs. We recommend further investigation into the high level of hint activity.")
         }
-        val maxHintsPerHour = hintsPerHourSet.maxOf { it }
+        // none when tpstats has no hints pool (DSE 6.x) and the logs have no hints
+        val maxHintsPerHour = hintsPerHourSet.maxOrNull() ?: 0.0
         if (maxHintsPerHour > executionProfile.limits.hintedHandoffPerHourThreshold) {
             recs.immediate(RecommendationType.OPERATIONS,"The highest average hints per hours for a node is ${Utils.round(maxHintsPerHour)}. A value this high indicates that the cluster is facing stability issues and should be investigated further.")
         }

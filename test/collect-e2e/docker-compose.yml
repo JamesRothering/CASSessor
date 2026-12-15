@@ -1,0 +1,69 @@
+# Test clusters for `montecristo collect`. See README.md in this folder.
+#   3-node Apache Cassandra (default):  docker compose up -d --wait
+#   1-node DSE 6.8 with Search:          docker compose --profile dse up -d --wait dse1
+# CASSANDRA_IMAGE picks the Cassandra version (cassandra:4.1 by default; cassandra:5.0 and cassandra:3.11 also work),
+# CASSANDRA_TAG names the built image after it.
+x-cassandra: &cassandra
+  build:
+    context: .
+    dockerfile: Dockerfile.cassandra
+    args:
+      BASE: ${CASSANDRA_IMAGE:-cassandra:4.1}
+  image: cassessor-e2e-cassandra:${CASSANDRA_TAG:-4.1}
+  environment:
+    CASSANDRA_CLUSTER_NAME: CASSessorTest
+    CASSANDRA_SEEDS: 172.28.0.11,172.28.0.12
+    CASSANDRA_DC: dc1
+    CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    MAX_HEAP_SIZE: 512M
+    HEAP_NEWSIZE: 128M
+  mem_limit: 1200m
+  healthcheck:
+    test: ["CMD-SHELL", "nodetool status | grep -q \"^UN  $$(hostname -i | awk '{print $$1}') \""]
+    interval: 10s
+    timeout: 10s
+    retries: 30
+    start_period: 40s
+
+services:
+  cass1:
+    <<: *cassandra
+    hostname: cass1
+    networks: { e2e: { ipv4_address: 172.28.0.11 } }
+  cass2:
+    <<: *cassandra
+    hostname: cass2
+    networks: { e2e: { ipv4_address: 172.28.0.12 } }
+    depends_on: { cass1: { condition: service_healthy } }
+  cass3:
+    <<: *cassandra
+    hostname: cass3
+    networks: { e2e: { ipv4_address: 172.28.0.13 } }
+    depends_on: { cass2: { condition: service_healthy } }
+
+  dse1:
+    profiles: ["dse"]
+    build:
+      context: .
+      dockerfile: Dockerfile.dse
+    image: cassessor-e2e-dse:6.8.66
+    hostname: dse1
+    command: ["-s"]          # DSE Search
+    environment:
+      DS_LICENSE: accept
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 200M
+    mem_limit: 2500m
+    networks: { e2e: { ipv4_address: 172.28.0.21 } }
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'select release_version from system.local' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 40
+      start_period: 60s
+
+networks:
+  e2e:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
